@@ -6,6 +6,7 @@ import {
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../contexts/AuthContext';
 import { AIInsightCard } from '~/components/AIInsightCard';
 import { Colors } from '~/constants/Colors';
 import { aiInsights, revenueData, inventoryItems, formatCompactCurrency } from '~/data/mockData';
@@ -57,6 +58,26 @@ const generateAIResponse = (question: string): string => {
 
 export default function AICopilotScreen() {
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+
+  if (user?.role === 'STAFF') {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <Ionicons name="lock-closed" size={64} color={Colors.danger} />
+        <Text style={{ fontSize: 20, fontWeight: '800', color: Colors.text, marginTop: 16 }}>Truy cập bị từ chối</Text>
+        <Text style={{ fontSize: 14, color: Colors.textSecondary, textAlign: 'center', marginTop: 8, lineHeight: 20 }}>
+          Tính năng AI Restaurant Copilot chỉ dành riêng cho Quản lý / ADMIN để bảo vệ dữ liệu tài chính nhà hàng.
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{ backgroundColor: Colors.primary, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, marginTop: 20 }}
+        >
+          <Text style={{ color: Colors.white, fontWeight: '700' }}>Quay lại</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: '0',

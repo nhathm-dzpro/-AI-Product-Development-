@@ -10,10 +10,14 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Colors } from '~/constants/Colors';
 import { menuItems, MenuItem } from '~/data/mockData';
+import { useAuth } from '../../contexts/AuthContext';
 
 const CATEGORIES = ['Tất cả', 'Món Chính', 'Món Khai Vị', 'Lẩu', 'Đồ Uống'];
 
 export default function MenuScreen() {
+  const { user } = useAuth();
+  const isStaff = user?.role === 'STAFF';
+
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('Tất cả');
   const [showOnly, setShowOnly] = useState<'all' | 'available' | 'unavailable'>('all');
@@ -41,8 +45,9 @@ export default function MenuScreen() {
     <View style={styles.container}>
       <Header
         title="Thực đơn"
-        subtitle={`${availableCount}/${items.length} món đang bán`}
-        rightAction={{ icon: 'add', onPress: () => setShowAddModal(true) }}
+        subtitle={`${availableCount}/${items.length} món đang bán${isStaff ? ' • (Chế độ xem)' : ''}`}
+        // RBAC: Only ADMIN can add new products
+        rightAction={!isStaff ? { icon: 'add', onPress: () => setShowAddModal(true) } : undefined}
       />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -100,14 +105,17 @@ export default function MenuScreen() {
             <Ionicons name="restaurant-outline" size={48} color={Colors.gray300} />
             <Text style={styles.emptyTitle}>Không tìm thấy</Text>
             <Text style={styles.emptySubtitle}>Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm</Text>
-            <Button label="Thêm món mới" onPress={() => setShowAddModal(true)} icon="add" style={{ marginTop: 8 }} />
+            {!isStaff ? (
+              <Button label="Thêm món mới" onPress={() => setShowAddModal(true)} icon="add" style={{ marginTop: 8 }} />
+            ) : null}
           </View>
         ) : (
           filtered.map((item) => (
             <ProductCard
               key={item.id}
               item={item}
-              onEdit={() => setEditItem(item)}
+              // RBAC: Staff cannot edit price or recipe of dishes
+              onEdit={!isStaff ? () => setEditItem(item) : undefined}
               onToggleAvailable={handleToggle}
             />
           ))
@@ -116,13 +124,19 @@ export default function MenuScreen() {
         <View style={{ height: 24 }} />
       </ScrollView>
 
-      <Modal visible={showAddModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAddModal(false)}>
-        <AddEditProductModal onClose={() => setShowAddModal(false)} />
-      </Modal>
+      {/* Add Modal: Only Admin */}
+      {!isStaff ? (
+        <Modal visible={showAddModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAddModal(false)}>
+          <AddEditProductModal onClose={() => setShowAddModal(false)} />
+        </Modal>
+      ) : null}
 
-      <Modal visible={!!editItem} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditItem(null)}>
-        {editItem ? <AddEditProductModal item={editItem} onClose={() => setEditItem(null)} /> : null}
-      </Modal>
+      {/* Edit Modal: Only Admin */}
+      {!isStaff && editItem ? (
+        <Modal visible={!!editItem} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditItem(null)}>
+          <AddEditProductModal item={editItem} onClose={() => setEditItem(null)} />
+        </Modal>
+      ) : null}
     </View>
   );
 }
@@ -136,7 +150,7 @@ function AddEditProductModal({ item, onClose }: { item?: MenuItem; onClose: () =
   return (
     <View style={modalStyles.container}>
       <View style={modalStyles.handle} />
-      <Text style={modalStyles.title}>{item ? 'Chỉnh sửa món' : 'Thêm món mới'}</Text>
+      <Text style={modalStyles.title}>{item ? 'Chỉnh sửa món (Admin)' : 'Thêm món mới (Admin)'}</Text>
       <ScrollView contentContainerStyle={modalStyles.body} showsVerticalScrollIndicator={false}>
         <Input label="Tên món" value={name} onChangeText={setName} placeholder="Vd: Phở Bò" icon="restaurant" />
         <Input label="Danh mục" value={category} onChangeText={setCategory} placeholder="Vd: Món Chính" icon="list" />

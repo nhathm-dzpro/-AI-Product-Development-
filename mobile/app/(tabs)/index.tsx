@@ -13,20 +13,17 @@ import { BarChart } from '~/components/charts/BarChart';
 import { Badge } from '~/components/Badge';
 import { Colors } from '~/constants/Colors';
 import { orders, revenueData, aiInsights, inventoryItems, formatCompactCurrency } from '~/data/mockData';
+import { useAuth } from '../../contexts/AuthContext';
 
 const todayRevenue = revenueData[revenueData.length - 1].revenue;
 const todayOrders = revenueData[revenueData.length - 1].orders;
 const todayProfit = todayRevenue - revenueData[revenueData.length - 1].expenses;
 const lowStockItems = inventoryItems.filter((i) => i.status !== 'in_stock');
 
-const quickActions = [
-  { label: 'Thêm đơn', icon: 'add-circle' as const, color: Colors.primary, bg: Colors.primaryLight },
-  { label: 'Kho hàng', icon: 'cube' as const, color: Colors.warning, bg: Colors.warningLight, route: '/(tabs)/inventory' },
-  { label: 'Menu', icon: 'restaurant' as const, color: Colors.success, bg: Colors.successLight, route: '/(tabs)/menu' },
-  { label: 'AI Copilot', icon: 'sparkles' as const, color: Colors.ai, bg: Colors.aiLight, route: '/ai-copilot' },
-];
-
 export default function DashboardScreen() {
+  const { user } = useAuth();
+  const isStaff = user?.role === 'STAFF';
+
   const [refreshing, setRefreshing] = useState(false);
   const [activeBarIndex] = useState(6);
 
@@ -37,11 +34,26 @@ export default function DashboardScreen() {
 
   const recentOrders = orders.slice(0, 4);
 
+  // Quick actions: Hide AI Copilot for STAFF
+  const quickActions = [
+    { label: 'Đơn hàng', icon: 'receipt' as const, color: Colors.primary, bg: Colors.primaryLight, route: '/(tabs)/orders' },
+    { label: 'Thực đơn', icon: 'restaurant' as const, color: Colors.success, bg: Colors.successLight, route: '/(tabs)/menu' },
+    ...(!isStaff
+      ? [
+          { label: 'Kho hàng', icon: 'cube' as const, color: Colors.warning, bg: Colors.warningLight, route: '/(tabs)/inventory' },
+          { label: 'AI Copilot', icon: 'sparkles' as const, color: Colors.ai, bg: Colors.aiLight, route: '/ai-copilot' },
+        ]
+      : [
+          { label: 'Kiểm tra bàn', icon: 'grid' as const, color: Colors.warning, bg: Colors.warningLight, route: '/(tabs)/orders' },
+          { label: 'Cài đặt', icon: 'settings' as const, color: Colors.ai, bg: Colors.aiLight, route: '/(tabs)/settings' },
+        ]),
+  ];
+
   return (
     <View style={styles.container}>
       <Header
         title="Tổng Quan"
-        subtitle="Nhà hàng ALN - Hôm nay"
+        subtitle={isStaff ? 'Nhân viên phục vụ (STAFF)' : 'Quản lý & Điều hành (ADMIN)'}
         rightAction={{
           icon: 'notifications',
           onPress: () => {},
@@ -56,55 +68,110 @@ export default function DashboardScreen() {
       >
         {/* Greeting */}
         <View style={styles.greeting}>
-          <Text style={styles.greetingText}>Chào buổi sáng, Quản lý! 👋</Text>
-          <Text style={styles.greetingDate}>Chủ nhật, 15 tháng 1, 2024</Text>
+          <Text style={styles.greetingText}>
+            Chào {isStaff ? 'bạn nhân viên' : 'Quản trị viên'} {user?.name || ''}! 👋
+          </Text>
+          <Text style={styles.greetingDate}>Hôm nay • Nhà hàng ALN</Text>
         </View>
 
-        {/* Stats */}
-        <View style={styles.statsGrid}>
-          <StatCard
-            title="Doanh thu"
-            value={formatCompactCurrency(todayRevenue)}
-            change="23%"
-            changePositive={true}
-            icon="cash"
-            iconColor={Colors.success}
-            iconBg={Colors.successLight}
-            style={styles.statHalf}
-          />
-          <StatCard
-            title="Đơn hàng"
-            value={`${todayOrders}`}
-            change="8%"
-            changePositive={true}
-            icon="receipt"
-            iconColor={Colors.primary}
-            iconBg={Colors.primaryLight}
-            style={styles.statHalf}
-          />
-        </View>
-        <View style={styles.statsGrid}>
-          <StatCard
-            title="Lợi nhuận"
-            value={formatCompactCurrency(todayProfit)}
-            change="15%"
-            changePositive={true}
-            icon="trending-up"
-            iconColor={Colors.ai}
-            iconBg={Colors.aiLight}
-            style={styles.statHalf}
-          />
-          <StatCard
-            title="Hài lòng KH"
-            value="4.8 ★"
-            change="0.2"
-            changePositive={true}
-            icon="star"
-            iconColor={Colors.warning}
-            iconBg={Colors.warningLight}
-            style={styles.statHalf}
-          />
-        </View>
+        {/* Stats Grid: RBAC Guarded */}
+        {isStaff ? (
+          // STAFF VIEW: Operationally focused, zero financial leak (PRD & rbac-security-guard)
+          <>
+            <View style={styles.statsGrid}>
+              <StatCard
+                title="Đơn chờ xử lý"
+                value="3"
+                change="Cần làm ngay"
+                changePositive={false}
+                icon="time"
+                iconColor={Colors.warning}
+                iconBg={Colors.warningLight}
+                style={styles.statHalf}
+              />
+              <StatCard
+                title="Đang chế biến"
+                value="2"
+                change="Bếp đang nấu"
+                changePositive={true}
+                icon="flame"
+                iconColor={Colors.primary}
+                iconBg={Colors.primaryLight}
+                style={styles.statHalf}
+              />
+            </View>
+            <View style={styles.statsGrid}>
+              <StatCard
+                title="Đã phục vụ"
+                value="12"
+                change="Hôm nay"
+                changePositive={true}
+                icon="checkmark-circle"
+                iconColor={Colors.success}
+                iconBg={Colors.successLight}
+                style={styles.statHalf}
+              />
+              <StatCard
+                title="Bàn hoạt động"
+                value="4/5 bàn"
+                change="80% công suất"
+                changePositive={true}
+                icon="restaurant"
+                iconColor={Colors.ai}
+                iconBg={Colors.aiLight}
+                style={styles.statHalf}
+              />
+            </View>
+          </>
+        ) : (
+          // ADMIN VIEW: Full financial & margin metrics
+          <>
+            <View style={styles.statsGrid}>
+              <StatCard
+                title="Doanh thu"
+                value={formatCompactCurrency(todayRevenue)}
+                change="23%"
+                changePositive={true}
+                icon="cash"
+                iconColor={Colors.success}
+                iconBg={Colors.successLight}
+                style={styles.statHalf}
+              />
+              <StatCard
+                title="Đơn hàng"
+                value={`${todayOrders}`}
+                change="8%"
+                changePositive={true}
+                icon="receipt"
+                iconColor={Colors.primary}
+                iconBg={Colors.primaryLight}
+                style={styles.statHalf}
+              />
+            </View>
+            <View style={styles.statsGrid}>
+              <StatCard
+                title="Lợi nhuận ròng"
+                value={formatCompactCurrency(todayProfit)}
+                change="15%"
+                changePositive={true}
+                icon="trending-up"
+                iconColor={Colors.ai}
+                iconBg={Colors.aiLight}
+                style={styles.statHalf}
+              />
+              <StatCard
+                title="Hài lòng KH"
+                value="4.8 ★"
+                change="0.2"
+                changePositive={true}
+                icon="star"
+                iconColor={Colors.warning}
+                iconBg={Colors.warningLight}
+                style={styles.statHalf}
+              />
+            </View>
+          </>
+        )}
 
         {/* Quick Actions */}
         <Card style={styles.card}>
@@ -126,34 +193,36 @@ export default function DashboardScreen() {
           </View>
         </Card>
 
-        {/* Revenue Chart */}
-        <Card style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Doanh thu 7 ngày</Text>
-            <Text style={styles.sectionTotal}>{formatCompactCurrency(revenueData.reduce((a, b) => a + b.revenue, 0))}</Text>
-          </View>
-          <BarChart
-            data={revenueData.map((d, i) => ({
-              label: d.day,
-              value: d.revenue,
-            }))}
-            height={130}
-            activeIndex={activeBarIndex}
-          />
-          <View style={styles.chartLegend}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: Colors.primary }]} />
-              <Text style={styles.legendText}>Doanh thu</Text>
+        {/* Revenue Chart: Admin Only */}
+        {!isStaff ? (
+          <Card style={styles.card}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Doanh thu 7 ngày</Text>
+              <Text style={styles.sectionTotal}>{formatCompactCurrency(revenueData.reduce((a, b) => a + b.revenue, 0))}</Text>
             </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: Colors.primaryLight }]} />
-              <Text style={styles.legendText}>Trung bình</Text>
+            <BarChart
+              data={revenueData.map((d) => ({
+                label: d.day,
+                value: d.revenue,
+              }))}
+              height={130}
+              activeIndex={activeBarIndex}
+            />
+            <View style={styles.chartLegend}>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: Colors.primary }]} />
+                <Text style={styles.legendText}>Doanh thu</Text>
+              </View>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: Colors.primaryLight }]} />
+                <Text style={styles.legendText}>Trung bình</Text>
+              </View>
             </View>
-          </View>
-        </Card>
+          </Card>
+        ) : null}
 
         {/* Low Stock Alerts */}
-        {lowStockItems.length > 0 ? (
+        {!isStaff && lowStockItems.length > 0 ? (
           <Card style={styles.card}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>⚠️ Cảnh báo tồn kho</Text>
@@ -176,34 +245,38 @@ export default function DashboardScreen() {
           </Card>
         ) : null}
 
-        {/* Recent Orders */}
+        {/* Recent Orders: Priority for Staff */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Đơn hàng gần đây</Text>
+          <Text style={styles.sectionTitle}>Đơn hàng QR gần đây</Text>
           <TouchableOpacity onPress={() => router.push('/(tabs)/orders')} activeOpacity={0.7}>
             <Text style={styles.seeAll}>Xem tất cả</Text>
           </TouchableOpacity>
         </View>
         {recentOrders.map((order) => (
-          <OrderCard key={order.id} order={order} />
+          <OrderCard key={order.id} order={order} onPress={() => router.push('/(tabs)/orders')} />
         ))}
 
-        {/* AI Insight */}
-        <Text style={[styles.sectionTitle, { marginBottom: 10 }]}>AI Insights</Text>
-        {aiInsights.map((insight) => (
-          <AIInsightCard
-            key={insight.id}
-            title={insight.title}
-            description={insight.description}
-            action={insight.action}
-            onAction={() => {
-              if (insight.actionType === 'analytics') router.push('/(tabs)/analytics');
-              else if (insight.actionType === 'inventory') router.push('/(tabs)/inventory');
-              else if (insight.actionType === 'menu') router.push('/(tabs)/menu');
-            }}
-            icon={insight.icon as any}
-            color={insight.color}
-          />
-        ))}
+        {/* AI Insight: Admin Only */}
+        {!isStaff ? (
+          <>
+            <Text style={[styles.sectionTitle, { marginBottom: 10 }]}>AI Insights</Text>
+            {aiInsights.map((insight) => (
+              <AIInsightCard
+                key={insight.id}
+                title={insight.title}
+                description={insight.description}
+                action={insight.action}
+                onAction={() => {
+                  if (insight.actionType === 'analytics') router.push('/(tabs)/analytics');
+                  else if (insight.actionType === 'inventory') router.push('/(tabs)/inventory');
+                  else if (insight.actionType === 'menu') router.push('/(tabs)/menu');
+                }}
+                icon={insight.icon as any}
+                color={insight.color}
+              />
+            ))}
+          </>
+        ) : null}
 
         <View style={{ height: 24 }} />
       </ScrollView>

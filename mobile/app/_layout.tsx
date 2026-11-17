@@ -18,6 +18,8 @@ export default function RootLayout() {
               <Stack.Screen name="index" />
               <Stack.Screen name="(auth)" />
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="order/[tableCode]" options={{ headerShown: false }} />
+              <Stack.Screen name="ai-copilot" options={{ presentation: 'modal', headerShown: false }} />
             </Stack>
           </AuthProvider>
         </QueryClientProvider>

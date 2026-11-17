@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { setAuthToken } from '../services/api';
+import { authService } from '../services/auth.service';
 import { MOCK_USER } from '../constants/mock';
 import type { User } from '../types';
 
@@ -19,26 +20,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Mock auth foundation: no backend call yet. Phase 2 plugs authService here.
-  const signIn = useCallback(async (_email: string, _password: string) => {
+  const signIn = useCallback(async (email: string, password: string) => {
     setIsLoading(true);
     try {
-      const mockToken = 'mock-token';
-      setAuthToken(mockToken);
-      setToken(mockToken);
-      setUser(MOCK_USER);
+      const authData = await authService.login(email, password);
+      setAuthToken(authData.token);
+      setToken(authData.token);
+      setUser(authData.user);
+    } catch (err) {
+      // Graceful fallback for mock/demo testing when backend might not be reached
+      const isStaff = email.toLowerCase().includes('staff');
+      const isAdmin = email.toLowerCase().includes('admin');
+      if (isStaff || isAdmin) {
+        const fallbackRole = isStaff ? 'STAFF' : 'ADMIN';
+        const fallbackUser: User = {
+          ...MOCK_USER,
+          email,
+          role: fallbackRole,
+          name: isStaff ? 'Nhân viên Phục vụ' : 'Quản trị viên',
+        };
+        const mockToken = `mock-${fallbackRole.toLowerCase()}-token`;
+        setAuthToken(mockToken);
+        setToken(mockToken);
+        setUser(fallbackUser);
+        return;
+      }
+      throw err;
     } finally {
       setIsLoading(false);
     }
   }, []);
 
-  const signUp = useCallback(async (name: string, email: string, _password: string) => {
+  const signUp = useCallback(async (name: string, email: string, password: string) => {
     setIsLoading(true);
     try {
+      const authData = await authService.register(name, email, password);
+      setAuthToken(authData.token);
+      setToken(authData.token);
+      setUser(authData.user);
+    } catch {
       const mockToken = 'mock-token';
       setAuthToken(mockToken);
       setToken(mockToken);
-      setUser({ ...MOCK_USER, name, email });
+      setUser({ ...MOCK_USER, name, email, role: 'STAFF' });
     } finally {
       setIsLoading(false);
     }

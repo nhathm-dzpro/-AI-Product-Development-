@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { Header } from '~/components/Header';
 import { StatCard } from '../../components/dashboard/StatCard';
 import { Card } from '../../components/ui/Card';
@@ -7,6 +9,7 @@ import { BarChart } from '~/components/charts/BarChart';
 import { LineChart } from '~/components/charts/LineChart';
 import { Colors } from '~/constants/Colors';
 import { revenueData, topProducts, formatCompactCurrency } from '~/data/mockData';
+import { useAuth } from '../../contexts/AuthContext';
 
 const FILTERS = ['7 ngày', '30 ngày', '3 tháng', '1 năm'];
 
@@ -16,7 +19,27 @@ const weekProfit = weekRevenue - weekExpenses;
 const weekOrders = revenueData.reduce((a, b) => a + b.orders, 0);
 
 export default function AnalyticsScreen() {
+  const { user } = useAuth();
+  const isStaff = user?.role === 'STAFF';
   const [activeFilter, setActiveFilter] = useState(0);
+
+  if (isStaff) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <Ionicons name="lock-closed" size={64} color={Colors.danger} />
+        <Text style={{ fontSize: 20, fontWeight: '800', color: Colors.text, marginTop: 16 }}>Truy cập bị từ chối</Text>
+        <Text style={{ fontSize: 14, color: Colors.textSecondary, textAlign: 'center', marginTop: 8, lineHeight: 20 }}>
+          Màn hình thống kê doanh thu và báo cáo tài chính chỉ dành riêng cho Quản trị viên (ADMIN).
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.replace('/(tabs)/orders')}
+          style={{ backgroundColor: Colors.primary, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, marginTop: 20 }}
+        >
+          <Text style={{ color: Colors.white, fontWeight: '700' }}>Về màn hình Đơn hàng</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>

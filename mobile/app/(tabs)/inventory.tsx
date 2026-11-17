@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Colors } from '~/constants/Colors';
 import { inventoryItems, InventoryItem } from '~/data/mockData';
+import { useAuth } from '../../contexts/AuthContext';
 
 const CATEGORIES = ['Tất cả', 'Thịt & Hải sản', 'Rau củ', 'Bột & Tinh bột', 'Gia vị'];
 const STATUS_FILTERS = [
@@ -20,6 +21,9 @@ const STATUS_FILTERS = [
 ];
 
 export default function InventoryScreen() {
+  const { user } = useAuth();
+  const isStaff = user?.role === 'STAFF';
+
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('Tất cả');
   const [activeStatus, setActiveStatus] = useState('all');
@@ -44,8 +48,9 @@ export default function InventoryScreen() {
     <View style={styles.container}>
       <Header
         title="Kho hàng"
-        subtitle={`${items.length} nguyên liệu`}
-        rightAction={{ icon: 'add', onPress: () => setShowAddModal(true) }}
+        subtitle={`${items.length} nguyên liệu${isStaff ? ' • (Chế độ xem - Khóa nhập kho)' : ''}`}
+        // RBAC: Hide "Nhập kho" / Add Item button for STAFF
+        rightAction={!isStaff ? { icon: 'add', onPress: () => setShowAddModal(true) } : undefined}
       />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -112,7 +117,8 @@ export default function InventoryScreen() {
             <InventoryCard
               key={item.id}
               item={item}
-              onEdit={() => setEditItem(item)}
+              // RBAC: Staff cannot edit inventory item or do manual stock adjustments
+              onEdit={!isStaff ? () => setEditItem(item) : undefined}
             />
           ))
         )}
@@ -120,15 +126,19 @@ export default function InventoryScreen() {
         <View style={{ height: 24 }} />
       </ScrollView>
 
-      {/* Add Modal */}
-      <Modal visible={showAddModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAddModal(false)}>
-        <AddEditItemModal onClose={() => setShowAddModal(false)} />
-      </Modal>
+      {/* Add Modal: Only Admin */}
+      {!isStaff ? (
+        <Modal visible={showAddModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAddModal(false)}>
+          <AddEditItemModal onClose={() => setShowAddModal(false)} />
+        </Modal>
+      ) : null}
 
-      {/* Edit Modal */}
-      <Modal visible={!!editItem} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditItem(null)}>
-        {editItem ? <AddEditItemModal item={editItem} onClose={() => setEditItem(null)} /> : null}
-      </Modal>
+      {/* Edit Modal: Only Admin */}
+      {!isStaff && editItem ? (
+        <Modal visible={!!editItem} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditItem(null)}>
+          <AddEditItemModal item={editItem} onClose={() => setEditItem(null)} />
+        </Modal>
+      ) : null}
     </View>
   );
 }
@@ -142,7 +152,7 @@ function AddEditItemModal({ item, onClose }: { item?: InventoryItem; onClose: ()
   return (
     <View style={modalStyles.container}>
       <View style={modalStyles.handle} />
-      <Text style={modalStyles.title}>{item ? 'Chỉnh sửa' : 'Thêm nguyên liệu'}</Text>
+      <Text style={modalStyles.title}>{item ? 'Chỉnh sửa nguyên liệu (Admin)' : 'Nhập kho nguyên liệu (Admin)'}</Text>
 
       <ScrollView contentContainerStyle={modalStyles.body} showsVerticalScrollIndicator={false}>
         <Input label="Tên nguyên liệu" value={name} onChangeText={setName} placeholder="Vd: Thịt bò" icon="cube" />
@@ -153,7 +163,7 @@ function AddEditItemModal({ item, onClose }: { item?: InventoryItem; onClose: ()
         <View style={modalStyles.actions}>
           <Button label="Huỷ" onPress={onClose} variant="secondary" fullWidth />
           <Button
-            label={item ? 'Lưu thay đổi' : 'Thêm mới'}
+            label={item ? 'Lưu thay đổi' : 'Nhập kho'}
             onPress={onClose}
             variant="primary"
             fullWidth
