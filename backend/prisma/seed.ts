@@ -5,7 +5,8 @@ const prisma = new PrismaClient();
 
 // Development/testing seed only. No business logic.
 async function main(): Promise<void> {
-  const password = await bcrypt.hash('Admin@123', 10);
+  const adminPassword = await bcrypt.hash('Admin@123', 10);
+  const staffPassword = await bcrypt.hash('Staff@123', 10);
 
   const admin = await prisma.user.upsert({
     where: { email: 'admin@aln.local' },
@@ -13,10 +14,41 @@ async function main(): Promise<void> {
     create: {
       name: 'Admin',
       email: 'admin@aln.local',
-      password,
+      password: adminPassword,
       role: 'ADMIN',
     },
   });
+
+  const staff = await prisma.user.upsert({
+    where: { email: 'staff@aln.local' },
+    update: {},
+    create: {
+      name: 'Staff',
+      email: 'staff@aln.local',
+      password: staffPassword,
+      role: 'STAFF',
+    },
+  });
+
+  const tables = [
+    { tableNumber: 'Bàn 1', qrToken: 'qr-table-1' },
+    { tableNumber: 'Bàn 2', qrToken: 'qr-table-2' },
+    { tableNumber: 'Bàn 3', qrToken: 'qr-table-3' },
+    { tableNumber: 'Bàn 4', qrToken: 'qr-table-4' },
+    { tableNumber: 'Bàn 5', qrToken: 'qr-table-5' },
+  ];
+
+  for (const t of tables) {
+    await prisma.table.upsert({
+      where: { tableNumber: t.tableNumber },
+      update: { qrToken: t.qrToken },
+      create: {
+        tableNumber: t.tableNumber,
+        qrToken: t.qrToken,
+        status: 'AVAILABLE',
+      },
+    });
+  }
 
   const categories = await Promise.all(
     [
@@ -58,7 +90,7 @@ async function main(): Promise<void> {
     await prisma.ingredient.upsert({ where: { name: i.name }, update: {}, create: i });
   }
 
-  console.log(`Seed done. admin=${admin.email}`);
+  console.log(`Seed done. admin=${admin.email}, staff=${staff.email}, tables=${tables.length}`);
 }
 
 main()
