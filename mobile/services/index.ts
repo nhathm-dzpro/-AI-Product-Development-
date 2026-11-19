@@ -143,3 +143,35 @@ export const inventoryService = {
     return res.data.data;
   },
 };
+
+export interface TableItem {
+  id: string;
+  tableNumber: string;
+  qrToken: string;
+  status: 'AVAILABLE' | 'OCCUPIED';
+  createdAt: string;
+  updatedAt: string;
+  _count?: {
+    orders: number;
+  };
+}
+
+export const tableService = {
+  async list(): Promise<TableItem[]> {
+    const res = await api.get<ApiResponse<TableItem[]>>('/tables');
+    return res.data.data;
+  },
+  async create(tableNumber: string, qrToken?: string): Promise<TableItem> {
+    const res = await api.post<ApiResponse<TableItem>>('/tables', { tableNumber, qrToken });
+    return res.data.data;
+  },
+  async resetQr(id: string): Promise<TableItem> {
+    const res = await api.post<ApiResponse<TableItem>>(`/tables/${id}/reset-qr`);
+    return res.data.data;
+  },
+  async updateStatus(id: string, status: 'AVAILABLE' | 'OCCUPIED'): Promise<TableItem> {
+    const res = await api.patch<ApiResponse<TableItem>>(`/tables/${id}`, { status });
+    return res.data.data;
+  },
+};
+

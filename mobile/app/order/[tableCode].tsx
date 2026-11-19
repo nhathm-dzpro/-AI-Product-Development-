@@ -33,7 +33,13 @@ const formatVND = (value: number | string) => {
 
 export default function GuestOrderScreen() {
   const params = useLocalSearchParams<{ tableCode: string; token?: string; qrToken?: string }>();
-  const tableCode = params.tableCode ?? '1';
+  const rawTableCode = params.tableCode ?? '1';
+  let tableCode = rawTableCode;
+  try {
+    tableCode = decodeURIComponent(rawTableCode);
+  } catch {
+    tableCode = rawTableCode;
+  }
   const token = params.token ?? params.qrToken ?? '';
 
   const [loading, setLoading] = useState(true);

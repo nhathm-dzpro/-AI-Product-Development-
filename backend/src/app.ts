@@ -14,6 +14,7 @@ import { productRoutes } from './routes/product.routes.js';
 import { publicRoutes } from './routes/public.routes.js';
 import { recipeRoutes } from './routes/recipe.routes.js';
 import { skeleton } from './routes/skeleton.routes.js';
+import { tableRoutes } from './routes/table.routes.js';
 import { userRoutes } from './routes/user.routes.js';
 
 export function createApp(): express.Express {
@@ -27,9 +28,10 @@ export function createApp(): express.Express {
   app.use('/api/auth', authRoutes);
   app.use('/api/public', publicRoutes);
 
-  // Orders & Products: accessible to ADMIN and STAFF
+  // Orders, Products & Tables: accessible to ADMIN and STAFF
   app.use('/api/orders', authMiddleware, requireRole(['ADMIN', 'STAFF']), orderRoutes);
   app.use('/api/products', authMiddleware, requireRole(['ADMIN', 'STAFF']), productRoutes);
+  app.use('/api/tables', authMiddleware, requireRole(['ADMIN', 'STAFF']), tableRoutes);
   app.use('/api/categories', authMiddleware, requireRole(['ADMIN', 'STAFF']), skeleton('categories'));
   app.use('/api/dashboard', authMiddleware, requireRole(['ADMIN', 'STAFF']), skeleton('dashboard'));
 
