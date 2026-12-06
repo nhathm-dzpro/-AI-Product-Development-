@@ -19,7 +19,7 @@ import { Button } from '../../components/ui/Button';
 import { Colors } from '~/constants/Colors';
 import { orderService, type BackendOrder } from '../../services';
 import { useAuth } from '../../contexts/AuthContext';
-import { formatCurrency } from '../../utils/format';
+import { formatCurrency, formatDateTime } from '../../utils/format';
 
 const POLL_INTERVAL_MS = 7000;
 
@@ -285,10 +285,7 @@ export default function OrdersScreen() {
         ) : (
           filteredOrders.map((order) => {
             const tableName = order.table?.tableNumber || 'Bàn QR';
-            const timeStr = new Date(order.createdAt).toLocaleTimeString('vi-VN', {
-              hour: '2-digit',
-              minute: '2-digit',
-            });
+            const timeStr = formatDateTime(order.createdAt);
             const isUpdating = updatingId === order.id;
 
             return (
@@ -419,7 +416,7 @@ export default function OrdersScreen() {
                 <View>
                   <Text style={detailStyles.orderId}>Đơn #{selectedOrder.id.slice(-6).toUpperCase()}</Text>
                   <Text style={detailStyles.orderTime}>
-                    {new Date(selectedOrder.createdAt).toLocaleString('vi-VN')}
+                    {formatDateTime(selectedOrder.createdAt)}
                   </Text>
                 </View>
                 <Badge

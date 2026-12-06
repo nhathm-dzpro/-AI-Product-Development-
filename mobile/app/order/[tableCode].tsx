@@ -17,6 +17,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { publicService, type PublicMenuItem, type PublicTableInfo } from '../../services';
 import { Colors } from '../../constants/Colors';
+import { formatDateTime } from '../../utils/format';
 
 interface CartItem {
   product: PublicMenuItem;
@@ -253,6 +254,12 @@ export default function GuestOrderScreen() {
             <View style={styles.receiptRow}>
               <Text style={styles.receiptLabel}>Bàn số</Text>
               <Text style={styles.receiptValue}>{tableInfo.tableNumber}</Text>
+            </View>
+            <View style={styles.receiptRow}>
+              <Text style={styles.receiptLabel}>Thời gian đặt</Text>
+              <Text style={styles.receiptValue}>
+                {formatDateTime(placedOrder.createdAt || new Date())}
+              </Text>
             </View>
             <View style={styles.receiptRow}>
               <Text style={styles.receiptLabel}>Phương thức thanh toán</Text>

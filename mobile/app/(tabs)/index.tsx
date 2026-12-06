@@ -25,7 +25,7 @@ import {
   type BackendOrder,
   type TableItem,
 } from '../../services';
-import { formatCompactCurrency, formatCurrency } from '../../utils/format';
+import { formatCompactCurrency, formatCurrency, formatDateTime } from '../../utils/format';
 
 export default function DashboardScreen() {
   const { user } = useAuth();
@@ -335,6 +335,9 @@ export default function DashboardScreen() {
                 </View>
                 <Text style={styles.orderItemsText} numberOfLines={1}>
                   {(order.items || []).map((i) => `${i.quantity}× ${i.product?.name ?? 'Món'}`).join(', ')}
+                </Text>
+                <Text style={{ fontSize: 11, color: Colors.textSecondary }}>
+                  {formatDateTime(order.createdAt)}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
