@@ -11,6 +11,7 @@ export const createOrderSchema = z.object({
         z.object({
           productId: z.string().min(1, 'Product ID is required'),
           quantity: z.number().int().positive('Quantity must be positive integer'),
+          note: z.string().max(255, 'Note cannot exceed 255 characters').optional(),
         })
       )
       .min(1, 'Order must contain at least one item'),

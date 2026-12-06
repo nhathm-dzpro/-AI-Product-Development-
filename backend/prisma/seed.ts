@@ -60,20 +60,27 @@ async function main(): Promise<void> {
 
   const byName = new Map(categories.map((c) => [c.name, c.id]));
   const products = [
-    { name: 'Pho Bo', sellingPrice: 55000, category: 'Main' },
-    { name: 'Bun Cha', sellingPrice: 45000, category: 'Main' },
-    { name: 'Tra Da', sellingPrice: 10000, category: 'Drinks' },
-    { name: 'Ca Phe Sua', sellingPrice: 25000, category: 'Drinks' },
-    { name: 'Che Thai', sellingPrice: 25000, category: 'Dessert' },
+    { name: 'Pho Bo', sellingPrice: 55000, category: 'Main', description: 'Phở bò truyền thống nước dùng ninh xương 12 giờ' },
+    { name: 'Bun Cha', sellingPrice: 45000, category: 'Main', description: 'Bún chả Hà Nội thịt nướng than hoa' },
+    { name: 'Tra Da', sellingPrice: 10000, category: 'Drinks', description: 'Trà đá giải nhiệt' },
+    { name: 'Ca Phe Sua', sellingPrice: 25000, category: 'Drinks', description: 'Cà phê phin sữa đặc truyền thống' },
+    { name: 'Che Thai', sellingPrice: 25000, category: 'Dessert', description: 'Chè Thái sầu riêng sữa tươi' },
   ];
+  const productByName = new Map<string, string>();
   for (const p of products) {
     const categoryId = byName.get(p.category);
     if (!categoryId) throw new Error(`Missing category ${p.category}`);
-    await prisma.product.upsert({
+    const saved = await prisma.product.upsert({
       where: { categoryId_name: { categoryId, name: p.name } },
-      update: {},
-      create: { name: p.name, sellingPrice: p.sellingPrice, categoryId },
+      update: { description: p.description },
+      create: {
+        name: p.name,
+        sellingPrice: p.sellingPrice,
+        categoryId,
+        description: p.description,
+      },
     });
+    productByName.set(p.name, saved.id);
   }
 
   const ingredients = [
@@ -86,11 +93,87 @@ async function main(): Promise<void> {
     { name: 'Sugar', unit: 'kg', currentPrice: 22000, stockQuantity: 15, minimumStock: 5 },
     { name: 'Ice', unit: 'kg', currentPrice: 5000, stockQuantity: 30, minimumStock: 10 },
   ];
+  const ingredientByName = new Map<string, string>();
   for (const i of ingredients) {
-    await prisma.ingredient.upsert({ where: { name: i.name }, update: {}, create: i });
+    const saved = await prisma.ingredient.upsert({ where: { name: i.name }, update: {}, create: i });
+    ingredientByName.set(i.name, saved.id);
   }
 
-  console.log(`Seed done. admin=${admin.email}, staff=${staff.email}, tables=${tables.length}`);
+  // Seed sample Bill-of-Materials (Recipe) for every product
+  const recipeSeeds: Array<{ product: string; ingredient: string; quantity: number }> = [
+    { product: 'Pho Bo', ingredient: 'Beef', quantity: 0.2 },
+    { product: 'Pho Bo', ingredient: 'Rice noodles', quantity: 0.25 },
+    { product: 'Pho Bo', ingredient: 'Herbs', quantity: 0.05 },
+    { product: 'Bun Cha', ingredient: 'Pork', quantity: 0.2 },
+    { product: 'Bun Cha', ingredient: 'Rice noodles', quantity: 0.25 },
+    { product: 'Bun Cha', ingredient: 'Herbs', quantity: 0.05 },
+    { product: 'Tra Da', ingredient: 'Ice', quantity: 0.2 },
+    { product: 'Tra Da', ingredient: 'Sugar', quantity: 0.01 },
+    { product: 'Ca Phe Sua', ingredient: 'Coffee', quantity: 0.025 },
+    { product: 'Ca Phe Sua', ingredient: 'Milk', quantity: 0.04 },
+    { product: 'Ca Phe Sua', ingredient: 'Ice', quantity: 0.15 },
+    { product: 'Ca Phe Sua', ingredient: 'Sugar', quantity: 0.01 },
+    { product: 'Che Thai', ingredient: 'Milk', quantity: 0.08 },
+    { product: 'Che Thai', ingredient: 'Sugar', quantity: 0.03 },
+    { product: 'Che Thai', ingredient: 'Ice', quantity: 0.15 },
+  ];
+
+  for (const r of recipeSeeds) {
+    const productId = productByName.get(r.product);
+    const ingredientId = ingredientByName.get(r.ingredient);
+    if (!productId || !ingredientId) {
+      throw new Error(`Missing product/ingredient for recipe: ${r.product} -> ${r.ingredient}`);
+    }
+    await prisma.recipe.upsert({
+      where: { productId_ingredientId: { productId, ingredientId } },
+      update: { quantity: r.quantity },
+      create: { productId, ingredientId, quantity: r.quantity },
+    });
+  }
+
+  // Seed sample suppliers & expenses if none exist yet
+  if ((await prisma.supplier.count()) === 0) {
+    await prisma.supplier.createMany({
+      data: [
+        {
+          name: 'Công ty Thực phẩm Sạch Việt Nam',
+          phone: '0901234567',
+          email: 'sales@tpviet.vn',
+          address: 'KCN Tân Bình, TP.HCM',
+        },
+        {
+          name: 'Nông sản & Cà phê Tây Nguyên',
+          phone: '0909888777',
+          email: 'order@taynguyen.vn',
+          address: 'Buôn Ma Thuột, Đắk Lắk',
+        },
+      ],
+    });
+  }
+
+  if ((await prisma.expense.count()) === 0) {
+    const today = new Date();
+    await prisma.expense.createMany({
+      data: [
+        {
+          category: 'Mặt bằng',
+          description: 'Tiền thuê mặt bằng tháng hiện tại',
+          amount: 12000000,
+          expenseDate: today,
+        },
+        {
+          category: 'Điện nước',
+          description: 'Chi phí điện, nước và gas bếp',
+          amount: 2500000,
+          expenseDate: today,
+        },
+      ],
+    });
+  }
+
+  console.log(
+    `Seed done. admin=${admin.email}, staff=${staff.email}, tables=${tables.length}, recipes=${recipeSeeds.length}`
+  );
 }
 
 main()

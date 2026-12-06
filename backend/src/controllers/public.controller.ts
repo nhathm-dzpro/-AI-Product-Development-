@@ -135,7 +135,7 @@ export const submitPublicOrder = asyncHandler(async (req: Request, res: Response
   }
 
   // 2. Validate items
-  const items = req.body.items as Array<{ productId: string; quantity: number }>;
+  const items = req.body.items as Array<{ productId: string; quantity: number; note?: string }>;
   if (!Array.isArray(items) || items.length === 0) {
     res.status(400).json({ success: false, message: 'Items list cannot be empty' });
     return;
@@ -179,12 +179,14 @@ export const submitPublicOrder = asyncHandler(async (req: Request, res: Response
     const prod = products.find((p) => p.id === item.productId)!;
     const unitPrice = Number(prod.sellingPrice);
     const subtotal = unitPrice * item.quantity;
+    const cleanedNote = typeof item.note === 'string' && item.note.trim() ? item.note.trim() : null;
     totalAmount += subtotal;
     return {
       productId: item.productId,
       quantity: item.quantity,
       unitPrice: prod.sellingPrice,
       subtotal,
+      note: cleanedNote,
     };
   });
 

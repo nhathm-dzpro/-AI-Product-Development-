@@ -204,21 +204,23 @@ export default function SettingsScreen() {
   };
 
   const handleLogout = () => {
-    Alert.alert(
-      'Đăng xuất',
-      'Bạn có chắc muốn đăng xuất khỏi tài khoản?',
-      [
-        { text: 'Huỷ', style: 'cancel' },
-        {
-          text: 'Đăng xuất',
-          style: 'destructive',
-          onPress: () => {
-            signOut();
-            router.replace('/(auth)/login');
-          },
-        },
-      ]
-    );
+    const performLogout = () => {
+      void signOut().then(() => {
+        router.replace('/(auth)/login');
+      });
+    };
+
+    if (Platform.OS === 'web') {
+      if (typeof window === 'undefined' || window.confirm('Bạn có chắc muốn đăng xuất khỏi tài khoản?')) {
+        performLogout();
+      }
+      return;
+    }
+
+    Alert.alert('Đăng xuất', 'Bạn có chắc muốn đăng xuất khỏi tài khoản?', [
+      { text: 'Huỷ', style: 'cancel' },
+      { text: 'Đăng xuất', style: 'destructive', onPress: performLogout },
+    ]);
   };
 
   return (

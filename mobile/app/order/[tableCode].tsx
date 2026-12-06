@@ -186,6 +186,7 @@ export default function GuestOrderScreen() {
         items: cart.map((item) => ({
           productId: item.product.id,
           quantity: item.quantity,
+          ...(item.note.trim() ? { note: item.note.trim() } : {}),
         })),
         paymentMethod,
       };
@@ -264,10 +265,17 @@ export default function GuestOrderScreen() {
 
             <Text style={styles.receiptSectionTitle}>Chi tiết món đã gọi:</Text>
             {(placedOrder.items || []).map((item: any, idx: number) => (
-              <View key={idx} style={styles.receiptItemRow}>
-                <Text style={styles.receiptItemQty}>{item.quantity}x</Text>
-                <Text style={styles.receiptItemName}>{item.product?.name ?? 'Món ăn'}</Text>
-                <Text style={styles.receiptItemPrice}>{formatVND(item.subtotal)}</Text>
+              <View key={idx} style={{ gap: 2 }}>
+                <View style={styles.receiptItemRow}>
+                  <Text style={styles.receiptItemQty}>{item.quantity}x</Text>
+                  <Text style={styles.receiptItemName}>{item.product?.name ?? 'Món ăn'}</Text>
+                  <Text style={styles.receiptItemPrice}>{formatVND(item.subtotal)}</Text>
+                </View>
+                {item.note ? (
+                  <Text style={{ fontSize: 12, color: Colors.textSecondary, fontStyle: 'italic', marginLeft: 32 }}>
+                    Ghi chú: {item.note}
+                  </Text>
+                ) : null}
               </View>
             ))}
 

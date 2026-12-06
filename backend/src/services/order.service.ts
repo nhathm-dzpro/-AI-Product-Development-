@@ -19,6 +19,7 @@ interface ListOrdersParams {
 interface CreateOrderItemDto {
   productId: string;
   quantity: number;
+  note?: string | undefined;
 }
 
 interface CreateOrderDto {
@@ -40,7 +41,6 @@ export const orderService = {
     if (params.status) {
       const upper = params.status.toUpperCase();
       if (upper === 'COOKING') where.status = 'CONFIRMED';
-      else if (upper === 'PAID') where.status = 'COMPLETED';
       else where.status = upper;
     }
     if (params.tableId) {
@@ -134,12 +134,14 @@ export const orderService = {
       const prod = products.find((p) => p.id === item.productId)!;
       const unitPrice = Number(prod.sellingPrice);
       const subtotal = unitPrice * item.quantity;
+      const cleanedNote = typeof item.note === 'string' && item.note.trim() ? item.note.trim() : null;
       totalAmount += subtotal;
       return {
         productId: item.productId,
         quantity: item.quantity,
         unitPrice: prod.sellingPrice,
         subtotal,
+        note: cleanedNote,
       };
     });
 
@@ -193,8 +195,10 @@ export const orderService = {
 
     if (normalizedInput === 'COOKING' || normalizedInput === 'CONFIRMED') {
       targetStatus = 'CONFIRMED';
-    } else if (normalizedInput === 'COMPLETED' || normalizedInput === 'PAID') {
+    } else if (normalizedInput === 'COMPLETED') {
       targetStatus = 'COMPLETED';
+    } else if (normalizedInput === 'PAID') {
+      targetStatus = 'PAID';
     } else if (normalizedInput === 'PENDING') {
       targetStatus = 'PENDING';
     } else if (normalizedInput === 'CANCELLED') {
@@ -231,14 +235,30 @@ export const orderService = {
       throw new HttpError(404, 'Order not found');
     }
 
-    // If target is COMPLETED, enforce atomic recipe deduction
+    const orderInclude = {
+      table: true,
+      user: {
+        select: { id: true, name: true, email: true, role: true },
+      },
+      items: {
+        include: {
+          product: {
+            select: { id: true, name: true, sellingPrice: true, imageUrl: true },
+          },
+        },
+      },
+    };
+
+    // 1. COMPLETED: Finish cooking/serving and execute atomic recipe stock deduction
     if (targetStatus === 'COMPLETED') {
-      // Idempotency guard: Prevent double deduction
-      if (order.status === 'COMPLETED') {
+      if (order.status === 'COMPLETED' || order.status === 'PAID') {
         throw new HttpError(400, 'Order already completed');
       }
+      if (order.status === 'CANCELLED') {
+        throw new HttpError(400, 'Cannot complete a cancelled order');
+      }
 
-      // Aggregate ingredient deductions across all order items
+      // Aggregate ingredient deductions across all order items:
       // Deduction Quantity = Recipe.quantity * OrderItem.quantity
       const deductionsMap = new Map<
         string,
@@ -270,9 +290,7 @@ export const orderService = {
         }
       }
 
-      // Execute atomic transaction for inventory deduction and order completion
       return await prisma.$transaction(async (tx) => {
-        // 1. Decrement ingredient stock & 2. Create immutable audit InventoryTransaction logs
         for (const deduction of deductionsMap.values()) {
           await tx.ingredient.update({
             where: { id: deduction.ingredientId },
@@ -298,54 +316,101 @@ export const orderService = {
           });
         }
 
-        // 3. Mark order as COMPLETED
-        const completedOrder = await tx.order.update({
+        return tx.order.update({
           where: { id: orderId },
           data: {
             status: 'COMPLETED',
             updatedAt: new Date(),
           },
-          include: {
-            table: true,
-            user: {
-              select: { id: true, name: true, email: true, role: true },
-            },
-            items: {
-              include: {
-                product: {
-                  select: { id: true, name: true, sellingPrice: true, imageUrl: true },
-                },
-              },
-            },
-          },
+          include: orderInclude,
         });
-
-        return completedOrder;
       });
     }
 
-    // For other status transitions (PENDING, CONFIRMED/COOKING, CANCELLED)
-    const updatedOrder = await prisma.order.update({
+    // 2. PAID: Settle payment and release table back to AVAILABLE when no other open orders remain
+    if (targetStatus === 'PAID') {
+      if (order.status === 'PAID') {
+        throw new HttpError(400, 'Order already paid');
+      }
+      if (order.status === 'CANCELLED') {
+        throw new HttpError(400, 'Cannot pay a cancelled order');
+      }
+      if (order.status !== 'COMPLETED') {
+        throw new HttpError(400, 'Order must be COMPLETED before marking as PAID');
+      }
+
+      return await prisma.$transaction(async (tx) => {
+        if (order.tableId) {
+          const remainingOpenOrders = await tx.order.count({
+            where: {
+              tableId: order.tableId,
+              id: { not: orderId },
+              status: { in: ['PENDING', 'CONFIRMED', 'COMPLETED'] },
+            },
+          });
+
+          if (remainingOpenOrders === 0) {
+            await tx.table.update({
+              where: { id: order.tableId },
+              data: { status: 'AVAILABLE' },
+            });
+          }
+        }
+
+        return tx.order.update({
+          where: { id: orderId },
+          data: {
+            status: 'PAID',
+            updatedAt: new Date(),
+          },
+          include: orderInclude,
+        });
+      });
+    }
+
+    // 3. CANCELLED: Prevent cancelling completed/paid orders and release table if no active orders remain
+    if (targetStatus === 'CANCELLED') {
+      if (order.status === 'COMPLETED' || order.status === 'PAID') {
+        throw new HttpError(400, 'Cannot cancel a completed or paid order');
+      }
+
+      return await prisma.$transaction(async (tx) => {
+        if (order.tableId) {
+          const remainingOpenOrders = await tx.order.count({
+            where: {
+              tableId: order.tableId,
+              id: { not: orderId },
+              status: { in: ['PENDING', 'CONFIRMED', 'COMPLETED'] },
+            },
+          });
+
+          if (remainingOpenOrders === 0) {
+            await tx.table.update({
+              where: { id: order.tableId },
+              data: { status: 'AVAILABLE' },
+            });
+          }
+        }
+
+        return tx.order.update({
+          where: { id: orderId },
+          data: {
+            status: 'CANCELLED',
+            updatedAt: new Date(),
+          },
+          include: orderInclude,
+        });
+      });
+    }
+
+    // 4. Other transitions (PENDING, CONFIRMED/COOKING)
+    return prisma.order.update({
       where: { id: orderId },
       data: {
         status: targetStatus,
         updatedAt: new Date(),
       },
-      include: {
-        table: true,
-        user: {
-          select: { id: true, name: true, email: true, role: true },
-        },
-        items: {
-          include: {
-            product: {
-              select: { id: true, name: true, sellingPrice: true, imageUrl: true },
-            },
-          },
-        },
-      },
+      include: orderInclude,
     });
-
-    return updatedOrder;
   },
 };

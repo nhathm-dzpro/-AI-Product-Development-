@@ -6,15 +6,18 @@ import { errorMiddleware } from './middlewares/error.middleware.js';
 import { notFoundMiddleware } from './middlewares/not-found.middleware.js';
 import { analyticsRoutes } from './routes/analytics.routes.js';
 import { authRoutes } from './routes/auth.routes.js';
+import { categoryRoutes } from './routes/category.routes.js';
+import { dashboardRoutes } from './routes/dashboard.routes.js';
 import { expenseRoutes } from './routes/expense.routes.js';
 import { healthRoutes } from './routes/health.routes.js';
+import { ingredientRoutes } from './routes/ingredient.routes.js';
 import { inventoryRoutes } from './routes/inventory.routes.js';
 import { orderRoutes } from './routes/order.routes.js';
 import { productRoutes } from './routes/product.routes.js';
 import { publicRoutes } from './routes/public.routes.js';
 import { recipeRoutes } from './routes/recipe.routes.js';
-import { skeleton } from './routes/skeleton.routes.js';
 import { tableRoutes } from './routes/table.routes.js';
+import { supplierRoutes } from './routes/supplier.routes.js';
 import { userRoutes } from './routes/user.routes.js';
 
 export function createApp(): express.Express {
@@ -32,18 +35,18 @@ export function createApp(): express.Express {
   app.use('/api/orders', authMiddleware, requireRole(['ADMIN', 'STAFF']), orderRoutes);
   app.use('/api/products', authMiddleware, requireRole(['ADMIN', 'STAFF']), productRoutes);
   app.use('/api/tables', authMiddleware, requireRole(['ADMIN', 'STAFF']), tableRoutes);
-  app.use('/api/categories', authMiddleware, requireRole(['ADMIN', 'STAFF']), skeleton('categories'));
-  app.use('/api/dashboard', authMiddleware, requireRole(['ADMIN', 'STAFF']), skeleton('dashboard'));
 
   // Admin-only endpoints: locked down strictly to ADMIN
+  app.use('/api/categories', authMiddleware, requireRole(['ADMIN']), categoryRoutes);
+  app.use('/api/dashboard', authMiddleware, requireRole(['ADMIN']), dashboardRoutes);
   app.use('/api/users', authMiddleware, requireRole(['ADMIN']), userRoutes);
   app.use('/api/analytics', authMiddleware, requireRole(['ADMIN']), analyticsRoutes);
   app.use('/api/expenses', authMiddleware, requireRole(['ADMIN']), expenseRoutes);
   app.use('/api/inventory', authMiddleware, requireRole(['ADMIN']), inventoryRoutes);
   app.use('/api/recipes', authMiddleware, requireRole(['ADMIN']), recipeRoutes);
   app.use('/api/ai', authMiddleware, requireRole(['ADMIN']), aiRoutes);
-  app.use('/api/ingredients', authMiddleware, requireRole(['ADMIN']), skeleton('ingredients'));
-  app.use('/api/suppliers', authMiddleware, requireRole(['ADMIN']), skeleton('suppliers'));
+  app.use('/api/ingredients', authMiddleware, requireRole(['ADMIN']), ingredientRoutes);
+  app.use('/api/suppliers', authMiddleware, requireRole(['ADMIN']), supplierRoutes);
 
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);

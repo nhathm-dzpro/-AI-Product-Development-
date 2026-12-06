@@ -17,4 +17,5 @@ productRoutes.get('/:id', getProductById);
 // Only Admin can mutate products
 productRoutes.post('/', requireRole(['ADMIN']), createProduct);
 productRoutes.put('/:id', requireRole(['ADMIN']), updateProduct);
+productRoutes.patch('/:id', requireRole(['ADMIN']), updateProduct);
 productRoutes.delete('/:id', requireRole(['ADMIN']), deleteProduct);

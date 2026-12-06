@@ -30,6 +30,7 @@ enum OrderStatus {
   PENDING
   CONFIRMED
   COMPLETED
+  PAID
   CANCELLED
 }
 
@@ -156,6 +157,7 @@ model OrderItem {
   quantity  Int
   unitPrice Decimal @db.Decimal(12, 2)
   subtotal  Decimal @db.Decimal(12, 2)
+  note      String?
 
   @@index([orderId])
   @@index([productId])

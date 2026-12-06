@@ -1,5 +1,22 @@
-export function formatVND(value: number): string {
-  return new Intl.NumberFormat('vi-VN').format(value) + 'd';
+export function formatVND(value: number | string): string {
+  const num = typeof value === 'number' ? value : Number(value) || 0;
+  return new Intl.NumberFormat('vi-VN').format(num) + 'đ';
+}
+
+export function formatCurrency(value: number | string): string {
+  const num = typeof value === 'number' ? value : Number(value) || 0;
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
+}
+
+export function formatCompactCurrency(value: number | string): string {
+  const num = typeof value === 'number' ? value : Number(value) || 0;
+  if (Math.abs(num) >= 1_000_000) {
+    return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, '')}tr`;
+  }
+  if (Math.abs(num) >= 1_000) {
+    return `${Math.round(num / 1_000)}k`;
+  }
+  return `${num}đ`;
 }
 
 export function greetingByHour(hour: number): string {
