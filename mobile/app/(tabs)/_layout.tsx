@@ -2,12 +2,13 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '~/constants/Colors';
 import { Platform, View, Text, StyleSheet } from 'react-native';
+import { useAuth } from '../../contexts/AuthContext';
 
 function TabIcon({ name, focused, label }: { name: keyof typeof Ionicons.glyphMap; focused: boolean; label: string }) {
   return (
     <View style={tabStyles.iconWrapper}>
       <Ionicons
-        name={focused ? name : `${name}-outline` as any}
+        name={(focused ? name : `${name}-outline`) as any}
         size={22}
         color={focused ? Colors.primary : Colors.gray400}
       />
@@ -35,6 +36,9 @@ const tabStyles = StyleSheet.create({
 });
 
 export default function TabLayout() {
+  const { user } = useAuth();
+  const isStaff = user?.role === 'STAFF';
+
   return (
     <Tabs
       screenOptions={{
@@ -66,6 +70,8 @@ export default function TabLayout() {
         name="analytics"
         options={{
           title: 'Analytics',
+          // RBAC: Completely hide Analytics tab for STAFF
+          href: isStaff ? null : '/(tabs)/analytics',
           tabBarIcon: ({ focused }) => <TabIcon name="bar-chart" focused={focused} label="Analytics" />,
         }}
       />

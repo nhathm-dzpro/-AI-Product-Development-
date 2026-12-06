@@ -1,7 +1,12 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { setAuthToken } from '../services/api';
-import { MOCK_USER } from '../constants/mock';
+import { authService } from '../services/auth.service';
+import { queryClient } from '../lib/query-client';
+import { storage } from '../utils/storage';
 import type { User } from '../types';
+
+const TOKEN_KEY = 'aln_auth_token';
+const USER_KEY = 'aln_auth_user';
 
 interface AuthContextValue {
   user: User | null;
@@ -9,7 +14,7 @@ interface AuthContextValue {
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (name: string, email: string, password: string) => Promise<void>;
-  signOut: () => void;
+  signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -17,37 +22,107 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Mock auth foundation: no backend call yet. Phase 2 plugs authService here.
-  const signIn = useCallback(async (_email: string, _password: string) => {
-    setIsLoading(true);
-    try {
-      const mockToken = 'mock-token';
-      setAuthToken(mockToken);
-      setToken(mockToken);
-      setUser(MOCK_USER);
-    } finally {
-      setIsLoading(false);
+  // Restore saved JWT session on app/page reload
+  useEffect(() => {
+    let active = true;
+    async function restoreSession() {
+      try {
+        const [savedToken, savedUserRaw] = await Promise.all([
+          storage.getItem(TOKEN_KEY),
+          storage.getItem(USER_KEY),
+        ]);
+
+        if (!active || !savedToken) {
+          return;
+        }
+
+        setAuthToken(savedToken);
+        setToken(savedToken);
+
+        if (savedUserRaw) {
+          try {
+            setUser(JSON.parse(savedUserRaw) as User);
+          } catch {
+            // Ignore malformed cached user JSON
+          }
+        }
+
+        // Verify token freshness against backend when reachable
+        try {
+          const freshUser = await authService.me();
+          if (active) {
+            setUser(freshUser);
+            await storage.setItem(USER_KEY, JSON.stringify(freshUser));
+          }
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : '';
+          const isAuthRejection =
+            message.includes('Unauthorized') ||
+            message.includes('Invalid token') ||
+            message.includes('User not found');
+
+          if (isAuthRejection && active) {
+            setAuthToken(null);
+            setToken(null);
+            setUser(null);
+            await Promise.all([storage.removeItem(TOKEN_KEY), storage.removeItem(USER_KEY)]);
+          }
+        }
+      } finally {
+        if (active) setIsLoading(false);
+      }
     }
+
+    void restoreSession();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const signUp = useCallback(async (name: string, email: string, _password: string) => {
-    setIsLoading(true);
-    try {
-      const mockToken = 'mock-token';
-      setAuthToken(mockToken);
-      setToken(mockToken);
-      setUser({ ...MOCK_USER, name, email });
-    } finally {
-      setIsLoading(false);
-    }
+  const persistSession = useCallback(async (authTokenValue: string, authUser: User) => {
+    setAuthToken(authTokenValue);
+    setToken(authTokenValue);
+    setUser(authUser);
+    await Promise.all([
+      storage.setItem(TOKEN_KEY, authTokenValue),
+      storage.setItem(USER_KEY, JSON.stringify(authUser)),
+    ]);
   }, []);
 
-  const signOut = useCallback(() => {
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      setIsLoading(true);
+      try {
+        const authData = await authService.login(email, password);
+        await persistSession(authData.token, authData.user);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [persistSession]
+  );
+
+  const signUp = useCallback(
+    async (name: string, email: string, password: string) => {
+      setIsLoading(true);
+      try {
+        const authData = await authService.register(name, email, password);
+        await persistSession(authData.token, authData.user);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [persistSession]
+  );
+
+  const signOut = useCallback(async () => {
     setAuthToken(null);
     setToken(null);
     setUser(null);
+    queryClient.clear();
+    await Promise.all([storage.removeItem(TOKEN_KEY), storage.removeItem(USER_KEY)]);
   }, []);
 
   const value = useMemo(

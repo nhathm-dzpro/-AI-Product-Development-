@@ -2,13 +2,15 @@ import { Link, router } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { ScreenContainer } from '../../components/layout/ScreenContainer';
 import { Card } from '../../components/ui/Card';
 import { colors } from '../../constants/theme';
+import { Colors } from '../../constants/Colors';
 
 const schema = z
   .object({
@@ -26,14 +28,22 @@ type Form = z.infer<typeof schema>;
 
 export default function Register() {
   const { signUp, isLoading } = useAuth();
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const { control, handleSubmit } = useForm<Form>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', email: '', password: '', confirm: '' },
   });
 
   const onSubmit = async (v: Form) => {
-    await signUp(v.name, v.email, v.password);
-    router.replace('/(tabs)');
+    setErrorMsg(null);
+    try {
+      await signUp(v.name, v.email, v.password);
+      router.replace('/(tabs)');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Đăng ký không thành công';
+      setErrorMsg(msg);
+      Alert.alert('Đăng ký thất bại', msg);
+    }
   };
 
   return (
@@ -49,6 +59,11 @@ export default function Register() {
           <Text style={{ color: colors.muted, marginTop: 4, marginBottom: 20 }}>
             Join ALNrestaurant
           </Text>
+          {errorMsg ? (
+            <View style={{ backgroundColor: Colors.dangerLight, padding: 12, borderRadius: 10, marginBottom: 14 }}>
+              <Text style={{ color: Colors.danger, fontSize: 13, fontWeight: '600' }}>{errorMsg}</Text>
+            </View>
+          ) : null}
           <Card>
             <View style={{ gap: 12 }}>
               <Controller

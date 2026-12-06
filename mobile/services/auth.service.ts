@@ -1,23 +1,28 @@
 import { api } from './api';
 import type { User } from '../types';
 
-interface AuthResponse {
+export interface AuthResponse {
   token: string;
   user: User;
 }
 
-// Foundation stubs: backend not required yet. Real calls land here in Phase 2.
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+}
+
 export const authService = {
   async login(email: string, password: string): Promise<AuthResponse> {
-    const res = await api.post<AuthResponse>('/auth/login', { email, password });
-    return res.data;
+    const res = await api.post<ApiResponse<AuthResponse>>('/auth/login', { email, password });
+    return res.data.data;
   },
   async register(name: string, email: string, password: string): Promise<AuthResponse> {
-    const res = await api.post<AuthResponse>('/auth/register', { name, email, password });
-    return res.data;
+    const res = await api.post<ApiResponse<AuthResponse>>('/auth/register', { name, email, password });
+    return res.data.data;
   },
   async me(): Promise<User> {
-    const res = await api.get<User>('/auth/me');
-    return res.data;
+    const res = await api.get<ApiResponse<User>>('/auth/me');
+    return res.data.data;
   },
 };
