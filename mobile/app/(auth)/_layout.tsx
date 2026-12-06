@@ -1,8 +1,17 @@
-import { Redirect, Stack } from 'expo-router';
-import { useAuth } from '../../contexts/AuthContext';
+import { Stack } from 'expo-router';
 
 export default function AuthLayout() {
-  const { user } = useAuth();
-  if (user) return <Redirect href="/(tabs)" />;
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: 'fade',
+        contentStyle: { backgroundColor: '#FAF7F2' },
+      }}
+    >
+      <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+      <Stack.Screen name="login" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="register" options={{ animation: 'slide_from_right' }} />
+    </Stack>
+  );
 }
