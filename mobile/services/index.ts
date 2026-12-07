@@ -184,6 +184,88 @@ export interface TableItem {
   };
 }
 
+export type InvoiceStatus =
+  | 'DRAFT'
+  | 'UNPAID'
+  | 'PARTIALLY_PAID'
+  | 'PAID'
+  | 'CANCELLED'
+  | 'REFUNDED';
+
+export type InvoicePaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'CARD' | 'EWALLET';
+
+export interface BackendInvoiceItem {
+  id: string;
+  invoiceId: string;
+  menuItemId?: string | null;
+  itemName: string;
+  size?: string | null;
+  toppings?: string | null;
+  note?: string | null;
+  quantity: number;
+  unitPrice: number | string;
+  discount: number | string;
+  lineTotal: number | string;
+}
+
+export interface BackendPayment {
+  id: string;
+  invoiceId: string;
+  method: InvoicePaymentMethod;
+  amountPaid: number | string;
+  changeAmount: number | string;
+  transactionRef?: string | null;
+  confirmedBy: string;
+  paidAt: string;
+}
+
+export interface BackendInvoice {
+  id: string;
+  invoiceNumber: string;
+  branchCode: string;
+  orderId: string;
+  tableName: string;
+  staffName: string;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  subtotal: number | string;
+  discountAmount: number | string;
+  serviceFee: number | string;
+  vatAmount: number | string;
+  totalAmount: number | string;
+  status: InvoiceStatus;
+  note?: string | null;
+  cancelReason?: string | null;
+  issuedAt: string;
+  paidAt?: string | null;
+  items: BackendInvoiceItem[];
+  payments: BackendPayment[];
+  order?: {
+    id: string;
+    status: BackendOrder['status'];
+    tableId?: string | null;
+    createdAt: string;
+    table?: {
+      id: string;
+      tableNumber: string;
+      status: 'AVAILABLE' | 'OCCUPIED';
+    } | null;
+  };
+}
+
+export interface CreateInvoiceFromOrderPayload {
+  branchCode?: string;
+  method?: InvoicePaymentMethod;
+  amountPaid?: number;
+  discountAmount?: number;
+  serviceFee?: number;
+  vatAmount?: number;
+  customerName?: string;
+  customerPhone?: string;
+  transactionRef?: string;
+  note?: string;
+}
+
 export const publicService = {
   async getMenu(table: string, token: string): Promise<PublicMenuResponse> {
     const res = await api.get<ApiResponse<PublicMenuResponse>>('/public/menu', {
@@ -368,6 +450,29 @@ export const tableService = {
   },
   async updateStatus(id: string, status: 'AVAILABLE' | 'OCCUPIED'): Promise<TableItem> {
     const res = await api.patch<ApiResponse<TableItem>>(`/tables/${id}`, { status });
+    return res.data.data;
+  },
+};
+
+export const invoiceService = {
+  async createFromOrder(
+    orderId: string,
+    payload?: CreateInvoiceFromOrderPayload
+  ): Promise<BackendInvoice> {
+    const res = await api.post<ApiResponse<BackendInvoice>>(
+      `/invoices/from-order/${orderId}`,
+      payload ?? {}
+    );
+    return res.data.data;
+  },
+
+  async getById(id: string): Promise<BackendInvoice> {
+    const res = await api.get<ApiResponse<BackendInvoice>>(`/invoices/${id}`);
+    return res.data.data;
+  },
+
+  async getByOrderId(orderId: string): Promise<BackendInvoice> {
+    const res = await api.get<ApiResponse<BackendInvoice>>(`/invoices/by-order/${orderId}`);
     return res.data.data;
   },
 };
