@@ -52,6 +52,7 @@ export default function GuestOrderScreen() {
 
   // Cart state
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [isCartVisible, setIsCartVisible] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'TRANSFER' | 'CARD'>('CASH');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -393,11 +394,19 @@ export default function GuestOrderScreen() {
           filteredMenu.map((dish) => {
             const qty = getItemQuantity(dish.id);
             const note = getItemNote(dish.id);
+            const showImage = Boolean(dish.imageUrl) && !failedImages[dish.id];
 
             return (
               <View key={dish.id} style={styles.dishCard}>
-                {dish.imageUrl ? (
-                  <Image source={{ uri: dish.imageUrl }} style={styles.dishImage} resizeMode="cover" />
+                {showImage ? (
+                  <Image
+                    source={{ uri: dish.imageUrl! }}
+                    style={styles.dishImage}
+                    resizeMode="cover"
+                    onError={() =>
+                      setFailedImages((prev) => ({ ...prev, [dish.id]: true }))
+                    }
+                  />
                 ) : (
                   <View style={styles.dishImagePlaceholder}>
                     <Ionicons name="restaurant-outline" size={28} color={Colors.primary} />

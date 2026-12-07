@@ -142,30 +142,35 @@ async function main(): Promise<void> {
       sellingPrice: 55000,
       category: 'Main',
       description: 'Phở bò truyền thống nước dùng ninh xương 12 giờ',
+      imageUrl: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Bun Cha',
       sellingPrice: 45000,
       category: 'Main',
       description: 'Bún chả Hà Nội thịt nướng than hoa',
+      imageUrl: 'https://images.unsplash.com/photo-1552611052-33e04de081de?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Tra Da',
       sellingPrice: 10000,
       category: 'Drinks',
       description: 'Trà đá giải nhiệt',
+      imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Ca Phe Sua',
       sellingPrice: 25000,
       category: 'Drinks',
       description: 'Cà phê phin sữa đặc truyền thống',
+      imageUrl: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Che Thai',
       sellingPrice: 25000,
       category: 'Dessert',
       description: 'Chè Thái sầu riêng sữa tươi',
+      imageUrl: 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=800&q=80',
     },
 
     // Nhóm 1: Combo Lẩu Đặc Biệt (4 món)
@@ -175,6 +180,7 @@ async function main(): Promise<void> {
       category: 'Combo Lẩu Đặc Biệt',
       description:
         'Nước lẩu Tomyum chua cay chuẩn vị Thái kèm tôm sú tươi, mực ống, thịt bò Mỹ, rau nhúng tổng hợp, nấm kim châm và 2 gói mì.',
+      imageUrl: 'https://images.unsplash.com/photo-1555126634-323283e090fa?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Combo Lẩu Bò Nhúng Dấm / Thập Cẩm (4 người)',
@@ -182,6 +188,7 @@ async function main(): Promise<void> {
       category: 'Combo Lẩu Đặc Biệt',
       description:
         '0.5kg thịt bò Mỹ thái lát mềm ngọt, nước dùng hầm xương thanh dịu, đậu hũ non, rau nhúng lẩu, nấm kim châm và bún tươi.',
+      imageUrl: 'https://images.unsplash.com/photo-1617093727343-374698b1b08d?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Combo Lẩu Riêu Cua Bắp Bò (4 người)',
@@ -189,6 +196,7 @@ async function main(): Promise<void> {
       category: 'Combo Lẩu Đặc Biệt',
       description:
         'Nước dùng riêu cua đồng béo ngậy thơm gạch cua, bắp bò Mỹ, đậu hũ non, rau sống ăn kèm và bún tươi.',
+      imageUrl: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Combo Lẩu Gà Lá É Đà Lạt (2–3 người)',
@@ -196,6 +204,7 @@ async function main(): Promise<void> {
       category: 'Combo Lẩu Đặc Biệt',
       description:
         'Nửa con gà ta chắc thịt hầm nước xương ngọt thanh, thơm nồng lá é, nấm kim châm, rau nhúng và bún tươi.',
+      imageUrl: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80',
     },
 
     // Nhóm 2: Món Nướng & Xào (4 món)
@@ -205,6 +214,7 @@ async function main(): Promise<void> {
       category: 'Món Nướng & Xào',
       description:
         'Ba chỉ bò Mỹ nướng xèo xèo trên chảo gang nóng, phủ sốt tiêu đen Phú Quốc đậm đà, ăn kèm rau tươi.',
+      imageUrl: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Mực Ống Nướng Sa Tế',
@@ -212,6 +222,7 @@ async function main(): Promise<void> {
       category: 'Món Nướng & Xào',
       description:
         'Mực ống tươi nguyên con ướp sa tế sả ớt nướng than hồng giòn ngọt, chấm muối ớt xanh chanh tươi.',
+      imageUrl: 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Tôm Sú Nướng Muối Ớt',
@@ -219,6 +230,7 @@ async function main(): Promise<void> {
       category: 'Món Nướng & Xào',
       description:
         'Tôm sú tươi size lớn áo lớp muối ớt cay nhẹ, nướng lửa vừa giữ trọn vị ngọt thịt.',
+      imageUrl: 'https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Bò Lúc Lắc Khoai Tây',
@@ -226,6 +238,7 @@ async function main(): Promise<void> {
       category: 'Món Nướng & Xào',
       description:
         'Thịt bò Mỹ cắt vuông áp chảo lửa lớn mềm mọng, dùng kèm khoai tây chiên giòn rụm.',
+      imageUrl: 'https://images.unsplash.com/photo-1600891964092-4316c288032e?auto=format&fit=crop&w=800&q=80',
     },
 
     // Nhóm 3: Món Chính & Cơm (4 món)
@@ -235,6 +248,7 @@ async function main(): Promise<void> {
       category: 'Món Chính & Cơm',
       description:
         'Đùi gà ta xối mỡ vàng ươm da giòn rụm, cơm gạo thơm rang tơi hạt ăn kèm nước tương tỏi ớt.',
+      imageUrl: 'https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Cơm Chiên Hải Sản Dương Châu',
@@ -242,6 +256,7 @@ async function main(): Promise<void> {
       category: 'Món Chính & Cơm',
       description:
         'Cơm chiên lửa lớn tơi hạt cùng tôm sú, mực ống tươi cắt hạt lựu thơm lừng.',
+      imageUrl: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Mì Xào Bò Rau Cải',
@@ -249,6 +264,7 @@ async function main(): Promise<void> {
       category: 'Món Chính & Cơm',
       description:
         'Mì trứng dai mềm xào nhanh tay với thịt bò Mỹ thái mỏng và rau cải xanh giòn ngọt.',
+      imageUrl: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Cá Diêu Hồng Hấp Xì Dầu',
@@ -256,6 +272,7 @@ async function main(): Promise<void> {
       category: 'Món Chính & Cơm',
       description:
         'Cá diêu hồng nguyên con hấp xì dầu Hồng Kông thơm gừng sả, thịt cá trắng ngọt mềm.',
+      imageUrl: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=800&q=80',
     },
 
     // Nhóm 4: Khai Vị & Ăn Kèm (4 món)
@@ -265,6 +282,7 @@ async function main(): Promise<void> {
       category: 'Khai Vị & Ăn Kèm',
       description:
         'Khoai tây cắt thanh chiên vàng giòn lắc bơ tỏi thơm béo, chấm tương ớt và sốt mayonnaise.',
+      imageUrl: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Đậu Hũ Chiên Giòn Chấm Mắm Hành',
@@ -272,6 +290,7 @@ async function main(): Promise<void> {
       category: 'Khai Vị & Ăn Kèm',
       description:
         'Đậu hũ non ngoài giòn trong mềm béo, rưới mỡ hành và nước mắm tỏi ớt chua ngọt.',
+      imageUrl: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Gỏi Ngó Sen Tôm Thịt',
@@ -279,6 +298,7 @@ async function main(): Promise<void> {
       category: 'Khai Vị & Ăn Kèm',
       description:
         'Ngó sen giòn sần sật trộn tôm sú, thịt ba chỉ heo, rau thơm và nước trộn gỏi chanh tỏi.',
+      imageUrl: 'https://images.unsplash.com/photo-1543826173-70651703c5a4?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Đĩa Rau & Nấm Nhúng Lẩu Thêm',
@@ -286,6 +306,7 @@ async function main(): Promise<void> {
       category: 'Khai Vị & Ăn Kèm',
       description:
         'Đĩa rau nhúng lẩu tổng hợp tươi xanh kèm 1 gói nấm kim châm gọi thêm cho bàn lẩu.',
+      imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
     },
 
     // Nhóm 5: Đồ Uống & Tráng Miệng (4 món)
@@ -295,6 +316,7 @@ async function main(): Promise<void> {
       category: 'Đồ Uống & Tráng Miệng',
       description:
         'Trà đào ủ lạnh thơm hương sả tươi, thêm lát đào ngâm giòn ngọt thanh mát.',
+      imageUrl: 'https://images.unsplash.com/photo-1499638673689-79a0b5115d87?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Trà Chanh Giã Tay',
@@ -302,18 +324,21 @@ async function main(): Promise<void> {
       category: 'Đồ Uống & Tráng Miệng',
       description:
         'Trà đen pha cùng nước cốt chanh tươi giã tay thơm tinh dầu vỏ chanh cực sảng khoái.',
+      imageUrl: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Coca-Cola / Sprite Lon',
       sellingPrice: 18000,
       category: 'Đồ Uống & Tráng Miệng',
       description: 'Nước ngọt có gas ướp lạnh phục vụ kèm ly đá viên.',
+      imageUrl: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=800&q=80',
     },
     {
       name: 'Tháp Bia Tươi / Combo 4 Lon Tiger',
       sellingPrice: 85000,
       category: 'Đồ Uống & Tráng Miệng',
       description: 'Combo 4 lon bia Tiger ướp lạnh sâu, lựa chọn hoàn hảo cho bàn lẩu nướng.',
+      imageUrl: 'https://images.unsplash.com/photo-1535958636474-b021ee887b13?auto=format&fit=crop&w=800&q=80',
     },
   ];
 
@@ -326,12 +351,14 @@ async function main(): Promise<void> {
       update: {
         description: p.description,
         sellingPrice: p.sellingPrice,
+        imageUrl: p.imageUrl,
       },
       create: {
         name: p.name,
         sellingPrice: p.sellingPrice,
         categoryId,
         description: p.description,
+        imageUrl: p.imageUrl,
         status: 'AVAILABLE',
       },
     });
