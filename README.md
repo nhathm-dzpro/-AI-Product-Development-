@@ -1,161 +1,202 @@
 # ALNrestaurant
 
-## Product Overview
+**ALNrestaurant** là nền tảng quản lý vận hành nhà hàng F&B theo định hướng **Mobile-First**, tích hợp **Khách hàng tự gọi món qua QR tại bàn (Web)**, **Trừ kho nguyên liệu tự động theo công thức (Recipe BOM)** và **Hệ thống Hóa đơn, Thanh toán & Xuất Excel chuẩn in ấn**.
 
-**ALNrestaurant** is a mobile-first restaurant operations and profit optimization platform with QR Code Table Self-Ordering and Desktop Web capabilities. Built for independent food and beverage (F&B) businesses in Vietnam, ALNrestaurant connects diners, floor staff, and restaurant owners into a synchronized operational pipeline:
-
-- 📱 **Khách hàng gọi món tại bàn (USER / Table Guest):** Trải nghiệm gọi món không cần cài app — thực khách quét mã QR tại bàn ăn (chứa `tableToken` mã hóa), xem menu món ăn trực tiếp theo thời gian thực, chọn món, thêm ghi chú bếp và gửi đơn tức thì từ trình duyệt điện thoại.
-- 🏃 **Nhân viên vận hành (STAFF - Phục vụ / Bếp / Thu ngân):** Sử dụng Mobile App cầm tay để nhận thông báo đơn QR bàn ngay lập tức, xác nhận món vào bếp (`CONFIRMED`), phục vụ và bấm hoàn thành đơn (`COMPLETED`) — kích hoạt hệ thống tự động bóc tách công thức và trừ kho nguyên liệu theo thời gian thực.
-- 👑 **Chủ quán & Quản lý (ADMIN / MANAGER):** Toàn quyền kiểm soát hệ thống — quản lý thực đơn, định mức công thức (Recipe BOM), nhập kho nguyên liệu, theo dõi doanh thu và lợi nhuận ròng (P&L) theo thời gian thực, đồng thời tương tác với trợ lý ảo **AI Restaurant Copilot**.
-
-📄 **Chi tiết đặc tả yêu cầu:** Xem [Product Requirements Document (PRD v2.1.0)](docs/PRODUCT_REQUIREMENTS.md) và [Quy trình kiến trúc (FLOWS.md)](docs/FLOWS.md).
+- 📄 **Tài liệu đặc tả sản phẩm:** [Product Requirements Document (PRD v2.1.0)](docs/PRODUCT_REQUIREMENTS.md)
+- ⚙️ **Tài liệu kỹ thuật Backend API:** [backend/README.md](backend/README.md)
+- 🗄️ **Lược đồ cơ sở dữ liệu (14 models):** [backend/prisma/schema.prisma](backend/prisma/schema.prisma)
 
 ---
 
-## Key Features
+## Vai trò người dùng & Phân quyền (RBAC)
 
-- **QR Code Table Self-Ordering (`USER`):** Thực khách quét mã QR để gọi món qua Web browser. Bảo mật bằng `tableToken` (HMAC/JWT) chống giả mạo số bàn, xem menu món còn hàng và gửi đơn trực tiếp không qua trung gian.
-- **Atomic Recipe Inventory Deduction:** Khi nhân viên đánh dấu đơn `COMPLETED`, backend tự động bóc tách định lượng nguyên liệu (`Recipe`) và trừ kho trong một giao dịch an toàn (`prisma.$transaction`), tự động ghi log `InventoryTransaction` (`EXPORT`).
-- **Role-Based Access Control (RBAC):** Phân quyền nghiêm ngặt giữa `ADMIN`, `MANAGER` và `STAFF`. Nhân viên phục vụ bị giới hạn không thể xem số liệu chi phí, lợi nhuận hoặc tab Thống kê tài chính (`Analytics`).
-- **Governed AI Restaurant Copilot:** Trợ lý ảo AI phân tích dữ liệu kinh doanh (doanh thu, cảnh báo nguyên liệu sắp hết, món bán chạy/bán chậm) dựa trên dữ liệu thật từ 4 tool backend chuyên biệt, không bịa đặt số liệu.
-- **Expo SDK 58 & React Native 0.88:** Tương thích hoàn toàn với ứng dụng Expo Go trên điện thoại thật (iOS & Android).
-- **Web Preview Support:** Chạy thử nghiệm trực tiếp trên trình duyệt máy tính qua `react-native-web` (`npm run web`).
+Hệ thống phân quyền thực tế gồm **3 nhóm vai trò** rõ ràng:
+
+| Vai trò | Nền tảng | Phạm vi quyền hạn |
+| :--- | :--- | :--- |
+| **`ADMIN`** (Chủ quán / Quản trị viên) | Mobile App & Web | Toàn quyền quản trị: Dashboard tài chính & Analytics, quản lý Thực đơn (CRUD), Kho nguyên liệu & nhập kho, quản lý Bàn & mã QR, xử lý Đơn hàng, xuất Hóa đơn & Excel, quản lý Danh mục / Chi phí / Nhà cung cấp / Tài khoản. |
+| **`STAFF`** (Phục vụ / Bếp / Thu ngân) | Mobile App & Web | Nhận đơn từ bàn QR theo thời gian thực, xem thực đơn, cập nhật trạng thái chế biến (`CONFIRMED` → `COMPLETED` tự động trừ kho), xác nhận thanh toán (`PAID`), giải phóng bàn (`AVAILABLE`) và xem/xuất hóa đơn `.xlsx`. Bị chặn truy cập báo cáo tài chính (`Analytics`), Kho và AI Copilot. |
+| **`TABLE_GUEST`** (Khách hàng tại bàn) | Trình duyệt Web (không cần cài app / đăng nhập) | Quét mã QR bàn kèm `token` xác thực, xem thực đơn các món còn hàng theo thời gian thực, thêm ghi chú bếp và gửi đơn trực tiếp tới thiết bị nhân viên. |
 
 ---
 
-## Architecture
+## Trạng thái tiến độ tính năng
+
+- [x] **Xác thực & Phân quyền RBAC (`ADMIN`, `STAFF`, `TABLE_GUEST`)** với JWT và luồng khởi động **Splash → Welcome → Login** đồng bộ nhận diện thương hiệu.
+- [x] **Khách hàng tự gọi món qua QR (`TABLE_GUEST`):** quét mã bàn (`/order/[tableCode]?token=...`), xem thực đơn khả dụng, thêm ghi chú bếp và gửi đơn trực tiếp không cần cài app/đăng nhập.
+- [x] **Quản lý Đơn hàng & Vòng đời chế biến:** nhận đơn real-time (polling 7 giây), duyệt nấu (`CONFIRMED`), hoàn tất phục vụ (`COMPLETED`) tự động trừ kho nguyên liệu theo định lượng công thức (`Recipe` BOM) qua `prisma.$transaction` và ghi log `InventoryTransaction`.
+- [x] **Hệ thống Hóa đơn, Thanh toán & Xuất Excel chuẩn in ấn:** tách biệt Mã hóa đơn UUID và Số hóa đơn tuần tự theo chi nhánh (`CN01-INV-YYYYMMDD-XXXX` theo múi giờ `Asia/Ho_Chi_Minh`, không tái sử dụng số đã hủy), lưu chụp nhanh lịch sử tên/giá món (`InvoiceItem`), tự động giải phóng bàn (`AVAILABLE`) khi thanh toán (`PAID`), xem trước phiếu thu và xuất file `.xlsx` đa nền tảng (tự động tải trên Web & mở bảng chia sẻ trên Mobile).
+- [x] **Quản lý Thực đơn (Menu CRUD) & Quản lý Kho nguyên liệu:** thêm/sửa món, bật/tắt trạng thái bán, nhập kho, theo dõi lịch sử giao dịch kho và cảnh báo tồn kho thấp/hết hàng.
+- [x] **Dashboard & Analytics:** báo cáo doanh thu, chi phí, số đơn và top món bán chạy theo thời gian thực từ PostgreSQL.
+- [ ] **Trợ lý ảo AI Restaurant Copilot:** đang tích hợp truy vấn dữ liệu thật từ 4 tool backend & Google Gemini API.
+
+---
+
+## Kiến trúc hệ thống
 
 ```text
-┌──────────────────────────────────────┐     ┌──────────────────────────────────────┐
-│       Table Guest (Web Browser)      │     │      Staff / Manager / Admin         │
-│ Mobile Safari / Chrome (No Install)  │     │ Expo Mobile App (iOS / Android / Web)│
-│ QR Scan ➔ /table?token=<tableToken>  │     │ Expo Router SDK 58 • React Native    │
-└──────────────────┬───────────────────┘     └──────────────────┬───────────────────┘
-                   │                                            │
-                   │ HTTPS GET /api/public/menu                 │ HTTPS Bearer JWT
-                   │ HTTPS POST /api/public/orders              │ Protected APIs (RBAC)
-                   │                                            │
-                   └─────────────────────┬──────────────────────┘
-                                         ▼
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│                                 Express API Backend                               │
-│  Node.js 22 • Express 4.21 • TypeScript 5.6 • Zod Validation Middleware           │
-│                                                                                   │
-│  ├── /api/public/*   (Table Token Guard: HMAC/JWT verification, Rate Limiting)    │
-│  ├── /api/auth/*     (JWT Auth: Login, Register, Role Extraction)                 │
-│  ├── /api/orders/*   (Order Lifecycle & Atomic Recipe BOM Deduction)              │
-│  ├── /api/inventory* (Stock Inward, Adjustments, COGS Engine)                     │
-│  └── /api/ai/*       (Controlled Tool Boundaries for Gemini Copilot)              │
-└────────────────────────────────────────┬──────────────────────────────────────────┘
-                                         ▼
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│                                  Database Tier                                    │
-│  Prisma ORM 5.22 • PostgreSQL (Supabase Cloud / Local Docker)                     │
-│  Interactive Transactions (prisma.$transaction) for Zero-Loss Stock Deductions    │
-└───────────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────┐     ┌────────────────────────────────────────┐
+│       Table Guest (Web Browser)      │     │            ADMIN / STAFF               │
+│ Mobile Safari / Chrome (No Install)  │     │ Expo SDK 58 • React Native + Expo Web  │
+│ QR Scan -> /order/[tableCode]?token= │     │ Splash -> Welcome -> Login -> (tabs)   │
+└──────────────────┬───────────────────┘     └───────────────────┬────────────────────┘
+                   │                                             │
+                   │ GET  /api/public/menu                       │ Bearer JWT (RBAC)
+                   │ POST /api/public/orders                     │ REST API + Excel Export
+                   │                                             │
+                   └──────────────────────┬──────────────────────┘
+                                          ▼
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                          Backend API (Express + TypeScript)                         │
+│  Node.js 22 • Express 4.21 • TypeScript 5.6 • Zod • JWT • bcrypt                    │
+│                                                                                     │
+│  ├── /api/public/*      Menu công khai & đặt món QR theo token bàn                  │
+│  ├── /api/auth/*        Đăng nhập, đăng ký, lấy thông tin phiên (JWT)               │
+│  ├── /api/orders/*      Vòng đời đơn hàng & trừ kho nguyên liệu theo Recipe BOM     │
+│  ├── /api/invoices/*    Lập hóa đơn tuần tự CN01-INV-YYYYMMDD-XXXX & thanh toán     │
+│  ├── /api/tables/*      Quản lý bàn ăn & sinh/đặt lại mã QR                         │
+│  ├── /api/products/*    Quản lý món ăn; /api/categories/*, /api/recipes/*           │
+│  ├── /api/inventory/*   Nhập kho, điều chỉnh tồn kho, log giao dịch; /ingredients   │
+│  ├── /api/dashboard     Tổng hợp vận hành; /api/analytics, /expenses, /suppliers    │
+│  └── /api/ai/*          Khung AI Restaurant Copilot (đang tích hợp Gemini API)      │
+└─────────────────────────────────────────┬───────────────────────────────────────────┘
+                                          ▼
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                       Database Tier (Docker Compose PostgreSQL)                     │
+│  PostgreSQL 16 (alpine) • Prisma ORM 5.22 • 14 Models chuẩn hóa                     │
+│  User · Category · Product · Ingredient · Recipe · Table · Order · OrderItem        │
+│  InventoryTransaction · Expense · Supplier · Invoice · InvoiceItem · Payment        │
+└─────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Tech Stack
+## Công nghệ sử dụng
 
-| Area | Technology |
+| Tầng hệ thống | Công nghệ chính |
 | :--- | :--- |
-| **Mobile & Web** | Expo SDK 58, React Native 0.88, React 19.3, TypeScript, Expo Router, React Native SVG |
-| **Desktop Web** | React Native Web, React DOM 19.3 |
-| **Backend API** | Node.js 22, Express 4.21, TypeScript, Zod, JWT, bcrypt |
-| **Database** | PostgreSQL, Prisma ORM 5.22 (Supabase Cloud / Local Docker) |
-| **AI Subsystem** | Controlled backend tool execution + Google Gemini API |
+| **Frontend (Mobile & Web)** | Expo SDK 58, React Native 0.88, React 19.3, Expo Router, React Native Web, TypeScript, `@expo/vector-icons`, `xlsx`, `expo-file-system`, `expo-sharing` |
+| **Backend API** | Node.js 22, Express 4.21, TypeScript 5.6, Zod, JWT (`jsonwebtoken`), `bcryptjs`, `tsx` |
+| **Database & Infra** | PostgreSQL 16 (`docker-compose.yml`), Prisma ORM 5.22 (`prisma.$transaction`) |
+| **AI Copilot (Đang hoàn thiện)** | Controlled backend tool boundaries + Google Gemini API |
 
 ---
 
-## Project Skills & Workflows
+## Hướng dẫn cài đặt & Khởi chạy nhanh (Quick Start)
 
-Dự án trang bị sẵn bộ **4 Skills & Workflows chuyên biệt** (tại `.agent/skills/` và `.gemini/skills/`):
+### Yêu cầu môi trường
+- **Node.js** 20+ (khuyến nghị Node.js 22) và **npm**
+- **Docker Desktop** (để chạy PostgreSQL local qua [docker-compose.yml](docker-compose.yml))
+- Ứng dụng **Expo Go (SDK 58)** trên iOS/Android nếu chạy trên điện thoại thật
 
-- **`/qr-guest-ordering`**: Quản lý bảo mật `tableToken`, endpoint menu công khai và gửi đơn tự phục vụ.
-- **`/prisma-inventory-tx`**: Xử lý giao dịch trừ kho nguyên liệu tự động theo định lượng công thức món.
-- **`/rbac-security-guard`**: Bảo vệ endpoint backend và khóa màn hình mobile theo quyền `ADMIN`, `MANAGER`, `STAFF`.
-- **`/vn-fnb-copilot`**: Cấu hình trợ lý ảo AI nhà hàng chuẩn văn phong F&B Việt Nam.
-
----
-
-## Requirements
-
-- Node.js 20+ / 22+
-- npm
-- Ứng dụng **Expo Go (SDK 58)** trên điện thoại Android hoặc iOS
-- (Tùy chọn) Docker Desktop nếu muốn chạy PostgreSQL local thay vì Supabase
-
----
-
-## Installation & Setup
+### Bước 1: Khởi chạy PostgreSQL bằng Docker
+Tại thư mục gốc dự án (`ALNrestaurant/`):
 
 ```powershell
-git clone <repository-url>
-cd ALNrestaurant
+docker compose up -d
+```
 
-# 1. Cài đặt Backend
+PostgreSQL sẽ chạy tại `localhost:5432` (user/pass: `postgres`/`postgres`, database: `alnrestaurant`).
+
+### Bước 2: Cài đặt & Cấu hình Backend + Prisma Database
+
+```powershell
+# Cài đặt dependencies cho backend
+npm --prefix backend install
+
+# Tạo file cấu hình môi trường từ mẫu (PowerShell)
+Copy-Item backend\.env.example backend\.env
+
+# Chạy migration và nạp dữ liệu mẫu (chạy trong thư mục backend để Prisma đọc đúng .env)
 cd backend
-npm install
-Copy-Item .env.example .env
-
-# 2. Cài đặt Mobile
-cd ..\mobile
-npm install --legacy-peer-deps
-Copy-Item .env.example .env
+npx prisma migrate dev
+npx prisma db seed
+cd ..
 ```
 
-> [!NOTE]
-> Để test app trên điện thoại thật cùng mạng Wi-Fi, hãy cấu hình `EXPO_PUBLIC_API_URL` trong file `mobile/.env` thành địa chỉ IP máy tính của bạn (ví dụ: `http://192.168.1.14:5000/api`).
+> **Lưu ý:** Nếu bạn chạy trực tiếp từ thư mục gốc bằng `npx --prefix backend prisma migrate dev` mà gặp lỗi thiếu biến môi trường `DIRECT_URL`, hãy `cd backend` rồi chạy `npx prisma migrate dev` và `npx prisma db seed` như trên.
+
+### Bước 3: Khởi chạy Backend API
+
+```powershell
+npm --prefix backend run dev
+```
+
+Backend chạy mặc định tại `http://localhost:5000`. Kiểm tra nhanh tại:
+`GET http://localhost:5000/api/health` → `{ "success": true, "message": "ALNrestaurant API is running" }`.
+
+### Bước 4: Cài đặt & Khởi chạy Mobile / Web (Expo)
+Mở một cửa sổ terminal mới tại thư mục gốc:
+
+```powershell
+# Cài đặt dependencies cho mobile
+npm --prefix mobile install --legacy-peer-deps
+
+# Tạo file môi trường từ mẫu (PowerShell)
+Copy-Item mobile\.env.example mobile\.env
+
+# Khởi động Expo Dev Server
+npm --prefix mobile start
+```
+
+- **Chạy trên trình duyệt Web:** nhấn phím **`w`** trong terminal Expo (hoặc chạy `npm --prefix mobile run web`) → mở tại `http://localhost:8081`.
+- **Chạy trên điện thoại thật (Expo Go):** đảm bảo điện thoại và máy tính cùng mạng Wi-Fi, quét mã QR trên terminal (ứng dụng tự động nhận diện LAN host IP từ Expo hoặc dùng `EXPO_PUBLIC_API_URL` trong `mobile/.env`).
 
 ---
 
-## Running the Application
+## Tài khoản & Dữ liệu mẫu để Test nhanh
 
-### 1. Khởi động Backend API
-```powershell
-cd backend
-npm run dev
-```
-Kiểm tra tại `GET http://localhost:5000/api/health` ➔ `{ "success": true, "message": "ALNrestaurant API is running" }`.
+Sau khi chạy `npx prisma db seed` ([seed.ts](backend/prisma/seed.ts)), hệ thống tự động tạo sẵn:
 
-### 2. Khởi động Mobile App (Expo Go)
-```powershell
-cd mobile
-npx expo start -c
-```
-Dùng camera điện thoại (iOS) hoặc app **Expo Go** (Android) quét mã QR hiển thị trên terminal.
+| Vai trò | Email | Mật khẩu | Ghi chú |
+| :--- | :--- | :--- | :--- |
+| **`ADMIN`** | `admin@aln.local` | `Admin@123` | Toàn quyền quản trị, xem Analytics, Kho, QR bàn & Xuất hóa đơn Excel |
+| **`STAFF`** | `staff@aln.local` | `Staff@123` | Nhận đơn QR, duyệt nấu, hoàn tất trừ kho, thu tiền & xuất hóa đơn Excel |
+| **`TABLE_GUEST`** | *(Không cần đăng nhập)* | — | Mở trực tiếp URL bàn mẫu trên Web: `http://localhost:8081/order/B%C3%A0n%201?token=qr-table-1` (hoặc lấy QR trong tab **Cài đặt → Quản lý mã QR bàn** của Admin) |
 
-### 3. Chạy trực tiếp trên Web Desktop
-```powershell
-cd mobile
-npm run web
-```
-Ứng dụng sẽ tự động mở trên trình duyệt tại `http://localhost:8081`.
+Dữ liệu seed bao gồm: **5 bàn ăn** (`Bàn 1` – `Bàn 5`), **3 danh mục**, **5 món ăn** kèm **15 định mức công thức (`Recipe`)**, **8 nguyên liệu tồn kho**, **2 nhà cung cấp** và **2 khoản chi phí mẫu**.
 
 ---
 
-## Project Structure
+## Cấu trúc thư mục dự án
 
 ```text
-mobile/             Expo mobile & web application (SDK 58, Expo Router)
-mobile/app/         File-based routes: (auth), (tabs), ai-copilot.tsx
-mobile/components/  UI components, SVG charts (BarChart, LineChart), cards
-mobile/data/        F&B mock business data (products, orders, revenue)
-mobile-backup/      Bản lưu trữ backup trước đợt merge
-backend/            Express REST API, Prisma schema, AI tools & prompts
-backend/prisma/     PostgreSQL schema (10 entities), migrations, seed data
-docs/               PRD Document (v2.1.0), FLOWS.md kiến trúc hệ thống
-.agent/skills/      Bộ 4 skills & workflows hỗ trợ phát triển (/qr-guest-ordering,...)
+ALNrestaurant/
+├── backend/                  # Express REST API, TypeScript, Prisma ORM
+│   ├── prisma/               # schema.prisma (14 models), migrations/, seed.ts
+│   ├── src/
+│   │   ├── ai/               # AI Copilot routes, controller, service, prompts & tools (stub)
+│   │   ├── controllers/      # 16 controllers (auth, public, order, invoice, inventory, ...)
+│   │   ├── middlewares/      # JWT auth, requireRole (RBAC), Zod validate, error handler
+│   │   ├── routes/           # Express routers gắn tại src/app.ts
+│   │   ├── services/         # Business logic & Prisma transactions (auth, order, invoice)
+│   │   └── validators/       # Zod schemas (auth, order, public, invoice)
+│   └── README.md             # Tài liệu chi tiết Backend API
+├── mobile/                   # Ứng dụng Expo SDK 58 (iOS, Android, Web)
+│   ├── app/
+│   │   ├── index.tsx         # Màn hình khởi động Splash -> Welcome
+│   │   ├── (auth)/           # Login, Register
+│   │   ├── (tabs)/           # Dashboard, Orders, Menu, Inventory, Analytics, Settings
+│   │   ├── order/[tableCode] # Trang web công khai khách quét QR đặt món
+│   │   └── ai-copilot.tsx    # Giao diện AI Restaurant Copilot
+│   ├── components/           # InvoiceReceiptModal, Charts (SVG), Cards, UI controls
+│   ├── services/             # Axios client & API services (auth, order, invoice, ...)
+│   └── utils/                # exportInvoiceExcel.ts, format.ts, storage.ts
+├── docs/
+│   └── PRODUCT_REQUIREMENTS.md # Tài liệu đặc tả yêu cầu sản phẩm (PRD v2.1.0)
+├── docker-compose.yml        # Cấu hình PostgreSQL 16 local
+└── README.md                 # Tài liệu tổng quan dự án
 ```
 
 ---
 
-## Quality & Verification
+## Kiểm tra chất lượng mã nguồn (Verification)
 
-Cả hai dự án Backend và Mobile đều được kiểm tra typecheck và linter nghiêm ngặt:
 ```powershell
-cd mobile && npm run typecheck && npx eslint .
-cd ../backend && npm run typecheck
+# Kiểm tra TypeScript & ESLint phía Backend
+npm --prefix backend run typecheck
+npm --prefix backend run lint
+
+# Kiểm tra TypeScript phía Mobile/Web
+npm --prefix mobile run typecheck
 ```
