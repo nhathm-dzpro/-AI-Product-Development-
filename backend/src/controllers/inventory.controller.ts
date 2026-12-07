@@ -91,7 +91,7 @@ export const adjustStock = asyncHandler(async (req: Request, res: Response) => {
     return;
   }
 
-  const diff = Math.abs(numStock - Number(existing.stockQuantity));
+  const diff = Number((numStock - Number(existing.stockQuantity)).toFixed(3));
   const [ingredient, transaction] = await prisma.$transaction([
     prisma.ingredient.update({
       where: { id: ingredientId },
