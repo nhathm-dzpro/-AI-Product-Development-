@@ -11,13 +11,19 @@ import {
   Alert,
   Platform,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { Header } from '~/components/Header';
 import { SearchBar } from '~/components/SearchBar';
 import { Badge } from '~/components/Badge';
 import { Button } from '../../components/ui/Button';
+import { InvoiceReceiptModal } from '../../components/InvoiceReceiptModal';
 import { Colors } from '~/constants/Colors';
-import { orderService, type BackendOrder } from '../../services';
+import {
+  invoiceService,
+  orderService,
+  type BackendInvoice,
+  type BackendOrder,
+} from '../../services';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
@@ -82,6 +88,9 @@ export default function OrdersScreen() {
   const [activeStatus, setActiveStatus] = useState<string>('all');
   const [selectedOrder, setSelectedOrder] = useState<BackendOrder | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [invoiceLoadingId, setInvoiceLoadingId] = useState<string | null>(null);
+  const [activeInvoice, setActiveInvoice] = useState<BackendInvoice | null>(null);
+  const [invoiceModalVisible, setInvoiceModalVisible] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const inFlightRef = useRef(false);
 
@@ -125,6 +134,26 @@ export default function OrdersScreen() {
   const handleUpdateStatus = async (orderId: string, targetStatus: string) => {
     setUpdatingId(orderId);
     try {
+      if (targetStatus === 'PAID') {
+        const invoice = await invoiceService.createFromOrder(orderId);
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.id === orderId
+              ? {
+                  ...o,
+                  status: 'PAID',
+                  table: o.table ? { ...o.table, status: 'AVAILABLE' } : o.table,
+                }
+              : o
+          )
+        );
+        setSelectedOrder(null);
+        setActiveInvoice(invoice);
+        setInvoiceModalVisible(true);
+        void fetchOrders(true);
+        return;
+      }
+
       const updated = await orderService.updateStatus(orderId, targetStatus);
       setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...updated } : o)));
       if (selectedOrder?.id === orderId) {
@@ -135,17 +164,35 @@ export default function OrdersScreen() {
           'Đơn hoàn tất & Đã trừ kho',
           'Đơn hàng đã hoàn tất phục vụ. Hệ thống đã tính định lượng Recipe và trừ kho nguyên liệu trong transaction!'
         );
-      } else if (targetStatus === 'PAID') {
-        Alert.alert(
-          'Thanh toán hoàn tất',
-          'Đơn hàng đã chuyển sang trạng thái PAID và bàn tương ứng đã được mở lại AVAILABLE!'
-        );
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không thể cập nhật đơn hàng';
+      setErrorMsg(msg);
       Alert.alert('Lỗi cập nhật trạng thái', msg);
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleOpenInvoice = async (order: BackendOrder) => {
+    setInvoiceLoadingId(order.id);
+    try {
+      let invoice: BackendInvoice;
+      try {
+        invoice = await invoiceService.getByOrderId(order.id);
+      } catch {
+        // Fallback for historical PAID orders created before Invoice table existed
+        invoice = await invoiceService.createFromOrder(order.id);
+      }
+      setSelectedOrder(null);
+      setActiveInvoice(invoice);
+      setInvoiceModalVisible(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Không thể tải hóa đơn cho đơn hàng này';
+      setErrorMsg(msg);
+      Alert.alert('Lỗi tải hóa đơn', msg);
+    } finally {
+      setInvoiceLoadingId(null);
     }
   };
 
@@ -335,7 +382,7 @@ export default function OrdersScreen() {
                 </TouchableOpacity>
 
                 {/* Workflow Action Buttons for STAFF & ADMIN */}
-                {order.status !== 'PAID' && order.status !== 'CANCELLED' ? (
+                {order.status !== 'CANCELLED' ? (
                   <View style={styles.cardActionRow}>
                     {order.status === 'PENDING' ? (
                       <>
@@ -388,6 +435,21 @@ export default function OrdersScreen() {
                           <>
                             <Ionicons name="card" size={15} color={Colors.primaryDark} />
                             <Text style={styles.actionBtnPaidText}>Xác nhận thanh toán (PAID)</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    ) : order.status === 'PAID' ? (
+                      <TouchableOpacity
+                        style={[styles.actionBtn, styles.actionBtnInvoice]}
+                        onPress={() => handleOpenInvoice(order)}
+                        disabled={invoiceLoadingId === order.id}
+                      >
+                        {invoiceLoadingId === order.id ? (
+                          <ActivityIndicator size="small" color="#E85D2A" />
+                        ) : (
+                          <>
+                            <FontAwesome5 name="file-invoice" size={14} color="#E85D2A" />
+                            <Text style={styles.actionBtnInvoiceText}>Xem hóa đơn / Xuất Excel</Text>
                           </>
                         )}
                       </TouchableOpacity>
@@ -494,6 +556,14 @@ export default function OrdersScreen() {
                       variant="primary"
                       fullWidth
                     />
+                  ) : selectedOrder.status === 'PAID' ? (
+                    <Button
+                      label="Xem hóa đơn / Xuất Excel"
+                      onPress={() => handleOpenInvoice(selectedOrder)}
+                      loading={invoiceLoadingId === selectedOrder.id}
+                      variant="primary"
+                      fullWidth
+                    />
                   ) : null}
 
                   {selectedOrder.status === 'PENDING' ? (
@@ -513,6 +583,12 @@ export default function OrdersScreen() {
           </View>
         ) : null}
       </Modal>
+
+      <InvoiceReceiptModal
+        visible={invoiceModalVisible}
+        invoice={activeInvoice}
+        onClose={() => setInvoiceModalVisible(false)}
+      />
     </View>
   );
 }
@@ -710,8 +786,14 @@ const styles = StyleSheet.create({
   actionBtnPrimary: { backgroundColor: Colors.primary },
   actionBtnSuccess: { backgroundColor: Colors.success },
   actionBtnPaid: { backgroundColor: Colors.primaryLight },
+  actionBtnInvoice: {
+    backgroundColor: '#FAF7F2',
+    borderWidth: 1,
+    borderColor: '#E85D2A',
+  },
   actionBtnDanger: { backgroundColor: Colors.dangerLight, flex: 0.3 },
   actionBtnText: { color: Colors.white, fontWeight: '700', fontSize: 13 },
   actionBtnPaidText: { color: Colors.primaryDark, fontWeight: '700', fontSize: 13 },
+  actionBtnInvoiceText: { color: '#E85D2A', fontWeight: '800', fontSize: 13 },
   actionBtnDangerText: { color: Colors.danger, fontWeight: '700', fontSize: 13 },
 });

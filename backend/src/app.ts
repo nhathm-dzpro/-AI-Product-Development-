@@ -12,6 +12,7 @@ import { expenseRoutes } from './routes/expense.routes.js';
 import { healthRoutes } from './routes/health.routes.js';
 import { ingredientRoutes } from './routes/ingredient.routes.js';
 import { inventoryRoutes } from './routes/inventory.routes.js';
+import { invoiceRoutes } from './routes/invoice.routes.js';
 import { orderRoutes } from './routes/order.routes.js';
 import { productRoutes } from './routes/product.routes.js';
 import { publicRoutes } from './routes/public.routes.js';
@@ -31,8 +32,9 @@ export function createApp(): express.Express {
   app.use('/api/auth', authRoutes);
   app.use('/api/public', publicRoutes);
 
-  // Orders, Products & Tables: accessible to ADMIN and STAFF
+  // Orders, Invoices, Products & Tables: accessible to ADMIN and STAFF
   app.use('/api/orders', authMiddleware, requireRole(['ADMIN', 'STAFF']), orderRoutes);
+  app.use('/api/invoices', authMiddleware, requireRole(['ADMIN', 'STAFF']), invoiceRoutes);
   app.use('/api/products', authMiddleware, requireRole(['ADMIN', 'STAFF']), productRoutes);
   app.use('/api/tables', authMiddleware, requireRole(['ADMIN', 'STAFF']), tableRoutes);
 
