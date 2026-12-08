@@ -22,11 +22,11 @@ Hệ thống phân quyền thực tế gồm **3 nhóm vai trò** rõ ràng:
 
 ## Trạng thái tiến độ tính năng
 
-- [x] **Xác thực & Phân quyền RBAC (`ADMIN`, `STAFF`, `TABLE_GUEST`)** với JWT và luồng khởi động **Splash → Welcome → Login** đồng bộ nhận diện thương hiệu.
-- [x] **Khách hàng tự gọi món qua QR (`TABLE_GUEST`):** quét mã bàn (`/order/[tableCode]?token=...`), xem thực đơn khả dụng, thêm ghi chú bếp và gửi đơn trực tiếp không cần cài app/đăng nhập.
+- [x] **Xác thực & Phân quyền RBAC (`ADMIN`, `STAFF`, `TABLE_GUEST`):** hỗ trợ đăng nhập & đăng ký bằng **Email (Gmail) hoặc Số điện thoại (`User.phone`)** với JWT, tùy chọn ghi nhớ đăng nhập và luồng **Splash → Welcome → Login / Register** đồng bộ nhận diện thương hiệu ALNrestaurant (`#E85D2A` & `#FAF7F2`).
+- [x] **Khách hàng tự gọi món qua QR (`TABLE_GUEST`):** quét mã bàn (`/order/[tableCode]?token=...`), xem thực đơn khả dụng có hình ảnh món ăn (kèm fallback khi mất mạng), thêm ghi chú bếp và gửi đơn trực tiếp không cần cài app/đăng nhập.
 - [x] **Quản lý Đơn hàng & Vòng đời chế biến:** nhận đơn real-time (polling 7 giây), duyệt nấu (`CONFIRMED`), hoàn tất phục vụ (`COMPLETED`) tự động trừ kho nguyên liệu theo định lượng công thức (`Recipe` BOM) qua `prisma.$transaction` và ghi log `InventoryTransaction`.
 - [x] **Hệ thống Hóa đơn, Thanh toán & Xuất Excel chuẩn in ấn:** tách biệt Mã hóa đơn UUID và Số hóa đơn tuần tự theo chi nhánh (`CN01-INV-YYYYMMDD-XXXX` theo múi giờ `Asia/Ho_Chi_Minh`, không tái sử dụng số đã hủy), lưu chụp nhanh lịch sử tên/giá món (`InvoiceItem`), tự động giải phóng bàn (`AVAILABLE`) khi thanh toán (`PAID`), xem trước phiếu thu và xuất file `.xlsx` đa nền tảng (tự động tải trên Web & mở bảng chia sẻ trên Mobile).
-- [x] **Quản lý Thực đơn (Menu CRUD) & Quản lý Kho nguyên liệu:** thêm/sửa món, bật/tắt trạng thái bán, nhập kho, theo dõi lịch sử giao dịch kho và cảnh báo tồn kho thấp/hết hàng.
+- [x] **Quản lý Thực đơn (Menu CRUD) & Quản lý Kho nguyên liệu chuẩn vận hành:** thêm/sửa món, bật/tắt trạng thái bán; giao diện Kho tối giản với thanh hành động cố định (**Nhập kho** / **Kiểm kê & Điều chỉnh**), chọn nguyên liệu trong modal, ghi nhận biến động kiểm kê có dấu (`+`/`-`), xem nhật ký giao dịch kho và cảnh báo tồn kho thấp/hết hàng.
 - [x] **Dashboard & Analytics:** báo cáo doanh thu, chi phí, số đơn và top món bán chạy theo thời gian thực từ PostgreSQL.
 - [ ] **Trợ lý ảo AI Restaurant Copilot:** đang tích hợp truy vấn dữ liệu thật từ 4 tool backend & Google Gemini API.
 
@@ -148,13 +148,13 @@ npm --prefix mobile start
 
 Sau khi chạy `npx prisma db seed` ([seed.ts](backend/prisma/seed.ts)), hệ thống tự động tạo sẵn:
 
-| Vai trò | Email | Mật khẩu | Ghi chú |
-| :--- | :--- | :--- | :--- |
-| **`ADMIN`** | `admin@aln.local` | `Admin@123` | Toàn quyền quản trị, xem Analytics, Kho, QR bàn & Xuất hóa đơn Excel |
-| **`STAFF`** | `staff@aln.local` | `Staff@123` | Nhận đơn QR, duyệt nấu, hoàn tất trừ kho, thu tiền & xuất hóa đơn Excel |
-| **`TABLE_GUEST`** | *(Không cần đăng nhập)* | — | Mở trực tiếp URL bàn mẫu trên Web: `http://localhost:8081/order/B%C3%A0n%201?token=qr-table-1` (hoặc lấy QR trong tab **Cài đặt → Quản lý mã QR bàn** của Admin) |
+| Vai trò | Email | Số điện thoại | Mật khẩu | Ghi chú |
+| :--- | :--- | :--- | :--- | :--- |
+| **`ADMIN`** | `admin@aln.local` | `0901000001` | `Admin@123` | Toàn quyền quản trị, xem Analytics, Kho, QR bàn & Xuất hóa đơn Excel |
+| **`STAFF`** | `staff@aln.local` | `0901000002` | `Staff@123` | Nhận đơn QR, duyệt nấu, hoàn tất trừ kho, thu tiền & xuất hóa đơn Excel |
+| **`TABLE_GUEST`** | *(Không cần đăng nhập)* | — | — | Mở trực tiếp URL bàn mẫu trên Web: `http://localhost:8081/order/B%C3%A0n%201?token=qr-table-1` (hoặc lấy QR trong tab **Cài đặt → Quản lý mã QR bàn** của Admin) |
 
-Dữ liệu seed bao gồm: **5 bàn ăn** (`Bàn 1` – `Bàn 5`), **3 danh mục**, **5 món ăn** kèm **15 định mức công thức (`Recipe`)**, **8 nguyên liệu tồn kho**, **2 nhà cung cấp** và **2 khoản chi phí mẫu**.
+Dữ liệu seed bao gồm: **5 bàn ăn** (`Bàn 1` – `Bàn 5`), **8 danh mục** (trong đó có 5 danh mục tiếng Việt: *Combo Lẩu Đặc Biệt*, *Món Nướng & Xào*, *Món Chính & Cơm*, *Khai Vị & Ăn Kèm*, *Đồ Uống & Tráng Miệng*), **25 món ăn** có đầy đủ ảnh minh họa thật (`images.unsplash.com`), **73 định mức công thức (`Recipe`)**, **28 nguyên liệu tồn kho** (cài sẵn 2 nguyên liệu `low_stock` là *Nấm kim châm* và *Đào ngâm* để demo cảnh báo), **2 nhà cung cấp** và **2 khoản chi phí mẫu**.
 
 ---
 
