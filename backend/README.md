@@ -47,13 +47,13 @@ curl http://localhost:5000/api/health
 
 Định nghĩa chi tiết tại [prisma/schema.prisma](prisma/schema.prisma):
 
-- **Nhân sự & Phân quyền:** `User` (`Role`: `ADMIN` | `STAFF`)
+- **Nhân sự & Phân quyền:** `User` (`email @unique`, `phone @unique?`, `Role`: `ADMIN` | `STAFF`)
 - **Thực đơn & Định lượng BOM:** `Category`, `Product`, `Ingredient`, `Recipe`
 - **Bàn ăn & Đơn hàng QR:** `Table` (`AVAILABLE` | `OCCUPIED`), `Order` (`PENDING` | `CONFIRMED` | `COMPLETED` | `PAID` | `CANCELLED`), `OrderItem`
 - **Hóa đơn & Thanh toán:** `Invoice` (UUID + `invoiceNumber` tuần tự `CN01-INV-YYYYMMDD-XXXX`), `InvoiceItem` (snapshot tên & đơn giá tại thời điểm bán), `Payment` (`CASH` | `BANK_TRANSFER` | `CARD` | `EWALLET`)
 - **Kho & Tài chính:** `InventoryTransaction` (`IMPORT` | `EXPORT` | `ADJUSTMENT`), `Expense`, `Supplier`
 
-Dữ liệu mẫu (`npx prisma db seed`, [prisma/seed.ts](prisma/seed.ts)) tạo sẵn tài khoản `admin@aln.local` (`Admin@123`), `staff@aln.local` (`Staff@123`), 5 bàn (`Bàn 1` – `Bàn 5`), 3 danh mục, 5 món ăn kèm 15 công thức `Recipe`, 8 nguyên liệu, 2 nhà cung cấp và 2 chi phí mẫu.
+Dữ liệu mẫu (`npx prisma db seed`, [prisma/seed.ts](prisma/seed.ts)) tạo sẵn tài khoản `admin@aln.local` / `0901000001` (`Admin@123`), `staff@aln.local` / `0901000002` (`Staff@123`), 5 bàn (`Bàn 1` – `Bàn 5`), 8 danh mục, 25 món ăn có hình ảnh thật kèm 73 công thức `Recipe`, 28 nguyên liệu (gồm 2 nguyên liệu `low_stock` để demo cảnh báo), 2 nhà cung cấp và 2 chi phí mẫu.
 
 ---
 
@@ -63,8 +63,8 @@ Toàn bộ route được gắn trong [src/app.ts](src/app.ts) sử dụng `auth
 
 ### 1. Public Endpoints (Không yêu cầu JWT)
 - `GET /api/health` — Kiểm tra trạng thái hoạt động của API.
-- `POST /api/auth/register` — Đăng ký tài khoản (mật khẩu băm bcrypt).
-- `POST /api/auth/login` — Đăng nhập, trả về JWT (hạn 7 ngày).
+- `POST /api/auth/register` — Đăng ký tài khoản bằng Email + Số điện thoại (chuẩn hóa SĐT, mật khẩu băm bcrypt).
+- `POST /api/auth/login` — Đăng nhập bằng Email hoặc Số điện thoại (`identifier` / `email` / `phone`), trả về JWT (hạn 7 ngày).
 - `GET /api/auth/me` — Lấy thông tin tài khoản hiện tại *(yêu cầu Bearer JWT)*.
 - `GET /api/public/menu?table=...&token=...` — Trả về thực đơn khả dụng cho khách tại bàn QR (ẩn giá vốn/công thức).
 - `POST /api/public/orders` — Khách hàng tại bàn gửi đơn gọi món, tạo đơn `PENDING` và chuyển bàn sang `OCCUPIED`.
@@ -81,7 +81,7 @@ Toàn bộ route được gắn trong [src/app.ts](src/app.ts) sử dụng `auth
 ### 3. Endpoints Quản trị (`ADMIN` only)
 - **Danh mục (`/api/categories`):** `GET /`, `GET /:id`, `POST /`, `PUT/PATCH /:id`, `DELETE /:id`.
 - **Kho nguyên liệu (`/api/inventory` & `/api/ingredients`):**
-  - `GET /api/inventory`, `GET /api/inventory/transactions`, `POST /api/inventory/import`, `POST /api/inventory/adjust`.
+  - `GET /api/inventory`, `GET /api/inventory/transactions`, `POST /api/inventory/import`, `POST /api/inventory/adjust` (ghi nhận biến động kiểm kê có dấu `+`/`-`).
   - `GET/POST /api/ingredients`, `GET/PUT/PATCH/DELETE /api/ingredients/:id`.
 - **Công thức món (`/api/recipes`):** `GET /`, `POST /` (upsert theo cặp món–nguyên liệu), `DELETE /:id`.
 - **Báo cáo & Tài chính:** `GET /api/dashboard`, `GET /api/analytics?days=7`, `GET/POST /api/expenses`, CRUD `/api/suppliers`, `GET/POST /api/users`.
