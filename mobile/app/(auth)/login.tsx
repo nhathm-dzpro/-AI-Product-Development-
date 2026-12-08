@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,25 +17,50 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { FontAwesome5, FontAwesome6 } from '@expo/vector-icons';
+import { FontAwesome6, Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 
+const LOGO_SOURCE = require('../../assets/images/logo-aln.png');
+
+const TERRACOTTA = '#E85D2A';
+const TERRACOTTA_DARK = '#C9491B';
+const HEADER_BG = '#FAF7F2';
+const TEXT_DARK = '#1F1A17';
+const TEXT_MUTED = '#75685E';
+const BORDER_DEFAULT = '#E5E7EB';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^(\+84|84|0)[0-9]{8,10}$/;
+
 const schema = z.object({
-  email: z.string().email('Email không hợp lệ'),
+  identifier: z
+    .string()
+    .trim()
+    .min(1, 'Vui lòng nhập Gmail hoặc số điện thoại')
+    .refine(
+      (val) => {
+        const cleanedPhone = val.replace(/[\s.-]/g, '');
+        return EMAIL_REGEX.test(val) || PHONE_REGEX.test(cleanedPhone);
+      },
+      { message: 'Vui lòng nhập đúng định dạng Email hoặc Số điện thoại (VD: 0905...)' }
+    ),
   password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'),
 });
 
-type Form = z.infer<typeof schema>;
+type LoginForm = z.infer<typeof schema>;
 
-export default function Login() {
+export default function LoginScreen() {
   const { signIn, isLoading } = useAuth();
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(null);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [focusedField, setFocusedField] = useState<'identifier' | 'password' | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const { control, handleSubmit, setValue } = useForm<Form>({
+  const { control, handleSubmit } = useForm<LoginForm>({
     resolver: zodResolver(schema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { identifier: '', password: '' },
   });
 
   const handleBack = () => {
@@ -46,10 +71,20 @@ export default function Login() {
     }
   };
 
-  const onSubmit = async (v: Form) => {
+  const handleForgotPassword = () => {
     setErrorMsg(null);
+    setInfoMsg(
+      'Để đảm bảo an toàn tài khoản nội bộ ALNrestaurant, vui lòng liên hệ Quản lý / Admin nhà hàng để được cấp lại mật khẩu mới.'
+    );
+  };
+
+  const onSubmit = async (values: LoginForm) => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setSuccessMsg(null);
     try {
-      await signIn(v.email, v.password);
+      await signIn(values.identifier, values.password, rememberMe);
+      setSuccessMsg('Đăng nhập thành công! Đang chuyển vào hệ thống...');
       router.replace('/(tabs)');
     } catch (err: unknown) {
       const msg =
@@ -57,22 +92,13 @@ export default function Login() {
           ? err.message
           : 'Đăng nhập không thành công. Vui lòng kiểm tra lại thông tin.';
       setErrorMsg(msg);
-      if (Platform.OS !== 'web') {
-        Alert.alert('Đăng nhập thất bại', msg);
-      }
     }
-  };
-
-  const fillQuick = (email: string, pass: string) => {
-    setErrorMsg(null);
-    setValue('email', email, { shouldValidate: true });
-    setValue('password', pass, { shouldValidate: true });
   };
 
   return (
     <View style={styles.outerWrapper}>
       <StatusBar style="dark" />
-      <SafeAreaView style={styles.frame}>
+      <SafeAreaView style={styles.frame} edges={['top', 'left', 'right']}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.flexOne}
@@ -82,194 +108,209 @@ export default function Login() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Top-left circular back button */}
-            <View style={styles.topBar}>
-              <TouchableOpacity
-                style={styles.backButton}
-                onPress={handleBack}
-                activeOpacity={0.75}
-                accessibilityLabel="Quay lại màn hình chào mừng"
-              >
-                <FontAwesome6 name="chevron-left" size={16} color="#1F1A17" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Left-aligned Header */}
-            <View style={styles.headerBlock}>
-              <Text style={styles.title}>Đăng nhập</Text>
-              <Text style={styles.subtitle}>
-                Nhập tài khoản quản lý hoặc nhân viên để truy cập hệ thống vận hành.
-              </Text>
-            </View>
-
-            {/* Error Banner */}
-            {errorMsg ? (
-              <View style={styles.errorBanner}>
-                <FontAwesome6 name="circle-exclamation" size={15} color="#DC2626" />
-                <Text style={styles.errorBannerText}>{errorMsg}</Text>
+            {/* Top Brand Header (~32% height) */}
+            <View style={styles.brandHeader}>
+              <View style={styles.topNavRow}>
+                <TouchableOpacity
+                  style={styles.backButton}
+                  onPress={handleBack}
+                  activeOpacity={0.75}
+                  accessibilityLabel="Quay lại"
+                >
+                  <FontAwesome6 name="chevron-left" size={15} color={TEXT_DARK} />
+                </TouchableOpacity>
               </View>
-            ) : null}
 
-            {/* Clean Login Form */}
-            <View style={styles.formBlock}>
-              {/* Email Input */}
-              <Controller
-                control={control}
-                name="email"
-                render={({ field: { onChange, onBlur, value }, fieldState }) => (
-                  <View style={styles.fieldGroup}>
-                    <Text style={styles.fieldLabel}>Email</Text>
-                    <View
-                      style={[
-                        styles.inputWrapper,
-                        focusedField === 'email' && styles.inputWrapperFocused,
-                        fieldState.error && styles.inputWrapperError,
-                      ]}
-                    >
-                      <View style={styles.inputLeftIcon}>
-                        <FontAwesome6
-                          name="envelope"
-                          size={15}
-                          color={focusedField === 'email' ? '#E85D2A' : '#8C8278'}
-                        />
-                      </View>
-                      <TextInput
-                        style={styles.input}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        keyboardType="email-address"
-                        textContentType="emailAddress"
-                        placeholder="email@aln.local"
-                        placeholderTextColor="#ABA298"
-                        value={value}
-                        onChangeText={onChange}
-                        onFocus={() => setFocusedField('email')}
-                        onBlur={() => {
-                          setFocusedField(null);
-                          onBlur();
-                        }}
-                        returnKeyType="next"
-                      />
-                    </View>
-                    {fieldState.error?.message ? (
-                      <Text style={styles.fieldError}>{fieldState.error.message}</Text>
-                    ) : null}
-                  </View>
-                )}
-              />
+              <View style={styles.brandCenter}>
+                <View style={styles.logoCircle}>
+                  <Image source={LOGO_SOURCE} style={styles.logoImage} resizeMode="contain" />
+                </View>
+                <Text style={styles.brandName}>ALNrestaurant</Text>
+                <Text style={styles.brandTagline}>Vận hành nhà hàng & Gọi món thông minh</Text>
+              </View>
+            </View>
 
-              {/* Password Input */}
-              <Controller
-                control={control}
-                name="password"
-                render={({ field: { onChange, onBlur, value }, fieldState }) => (
-                  <View style={styles.fieldGroup}>
-                    <Text style={styles.fieldLabel}>Mật khẩu</Text>
-                    <View
-                      style={[
-                        styles.inputWrapper,
-                        focusedField === 'password' && styles.inputWrapperFocused,
-                        fieldState.error && styles.inputWrapperError,
-                      ]}
-                    >
-                      <View style={styles.inputLeftIcon}>
-                        <FontAwesome6
-                          name="lock"
-                          size={15}
-                          color={focusedField === 'password' ? '#E85D2A' : '#8C8278'}
-                        />
-                      </View>
-                      <TextInput
-                        style={styles.input}
-                        secureTextEntry={!showPassword}
-                        autoCapitalize="none"
-                        textContentType="password"
-                        placeholder="Nhập mật khẩu của bạn"
-                        placeholderTextColor="#ABA298"
-                        value={value}
-                        onChangeText={onChange}
-                        onFocus={() => setFocusedField('password')}
-                        onBlur={() => {
-                          setFocusedField(null);
-                          onBlur();
-                        }}
-                        returnKeyType="done"
-                        onSubmitEditing={() => {
-                          void handleSubmit(onSubmit)();
-                        }}
-                      />
-                      <TouchableOpacity
-                        style={styles.eyeButton}
-                        onPress={() => setShowPassword((prev) => !prev)}
-                        activeOpacity={0.7}
-                        accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            {/* Bottom White Rounded Form Sheet */}
+            <View style={styles.formSheet}>
+              <View style={styles.formHeader}>
+                <Text style={styles.formTitle}>Đăng nhập</Text>
+                <Text style={styles.formSubtitle}>
+                  Chào mừng trở lại! Nhập Gmail hoặc số điện thoại để tiếp tục.
+                </Text>
+              </View>
+
+              {/* Inline Feedback Banners (Web & Mobile) */}
+              {errorMsg ? (
+                <View style={styles.errorBanner}>
+                  <Ionicons name="alert-circle" size={18} color="#DC2626" />
+                  <Text style={styles.errorBannerText}>{errorMsg}</Text>
+                </View>
+              ) : null}
+
+              {infoMsg ? (
+                <View style={styles.infoBanner}>
+                  <Ionicons name="information-circle" size={18} color={TERRACOTTA_DARK} />
+                  <Text style={styles.infoBannerText}>{infoMsg}</Text>
+                </View>
+              ) : null}
+
+              {successMsg ? (
+                <View style={styles.successBanner}>
+                  <Ionicons name="checkmark-circle" size={18} color="#15803D" />
+                  <Text style={styles.successBannerText}>{successMsg}</Text>
+                </View>
+              ) : null}
+
+              <View style={styles.formFields}>
+                {/* Field 1: Email hoặc Số điện thoại */}
+                <Controller
+                  control={control}
+                  name="identifier"
+                  render={({ field: { onChange, onBlur, value }, fieldState }) => (
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldLabel}>Email hoặc Số điện thoại</Text>
+                      <View
+                        style={[
+                          styles.inputPill,
+                          focusedField === 'identifier' && styles.inputPillFocused,
+                          fieldState.error && styles.inputPillError,
+                        ]}
                       >
-                        <FontAwesome6
-                          name={showPassword ? 'eye-slash' : 'eye'}
-                          size={15}
-                          color="#8C8278"
+                        <Ionicons
+                          name="person-outline"
+                          size={18}
+                          color={focusedField === 'identifier' ? TERRACOTTA : '#9CA3AF'}
+                          style={styles.inputIcon}
                         />
-                      </TouchableOpacity>
+                        <TextInput
+                          style={styles.input}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          keyboardType="email-address"
+                          placeholder="Nhập Gmail hoặc số điện thoại"
+                          placeholderTextColor="#9CA3AF"
+                          value={value}
+                          onChangeText={(t) => {
+                            setErrorMsg(null);
+                            onChange(t);
+                          }}
+                          onFocus={() => setFocusedField('identifier')}
+                          onBlur={() => {
+                            setFocusedField(null);
+                            onBlur();
+                          }}
+                          returnKeyType="next"
+                        />
+                      </View>
+                      {fieldState.error?.message ? (
+                        <Text style={styles.fieldError}>{fieldState.error.message}</Text>
+                      ) : null}
                     </View>
-                    {fieldState.error?.message ? (
-                      <Text style={styles.fieldError}>{fieldState.error.message}</Text>
-                    ) : null}
-                  </View>
-                )}
-              />
+                  )}
+                />
 
-              {/* Primary Pill Submit Button */}
-              <TouchableOpacity
-                style={[styles.submitButton, isLoading && styles.submitButtonDisabled]}
-                onPress={() => {
-                  void handleSubmit(onSubmit)();
-                }}
-                disabled={isLoading}
-                activeOpacity={0.88}
-              >
-                {isLoading ? (
-                  <ActivityIndicator size="small" color="#FFFDF9" />
-                ) : (
-                  <Text style={styles.submitButtonText}>Đăng nhập</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+                {/* Field 2: Mật khẩu */}
+                <Controller
+                  control={control}
+                  name="password"
+                  render={({ field: { onChange, onBlur, value }, fieldState }) => (
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldLabel}>Mật khẩu</Text>
+                      <View
+                        style={[
+                          styles.inputPill,
+                          focusedField === 'password' && styles.inputPillFocused,
+                          fieldState.error && styles.inputPillError,
+                        ]}
+                      >
+                        <Ionicons
+                          name="lock-closed-outline"
+                          size={18}
+                          color={focusedField === 'password' ? TERRACOTTA : '#9CA3AF'}
+                          style={styles.inputIcon}
+                        />
+                        <TextInput
+                          style={styles.input}
+                          secureTextEntry={!showPassword}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          placeholder="Nhập mật khẩu"
+                          placeholderTextColor="#9CA3AF"
+                          value={value}
+                          onChangeText={(t) => {
+                            setErrorMsg(null);
+                            onChange(t);
+                          }}
+                          onFocus={() => setFocusedField('password')}
+                          onBlur={() => {
+                            setFocusedField(null);
+                            onBlur();
+                          }}
+                          returnKeyType="done"
+                          onSubmitEditing={() => void handleSubmit(onSubmit)()}
+                        />
+                        <TouchableOpacity
+                          onPress={() => setShowPassword((prev) => !prev)}
+                          style={styles.eyeButton}
+                          hitSlop={8}
+                          accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                        >
+                          <Ionicons
+                            name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                            size={19}
+                            color="#6B7280"
+                          />
+                        </TouchableOpacity>
+                      </View>
+                      {fieldState.error?.message ? (
+                        <Text style={styles.fieldError}>{fieldState.error.message}</Text>
+                      ) : null}
+                    </View>
+                  )}
+                />
 
-            {/* Quick Demo Account Pills (Admin / Staff) */}
-            <View style={styles.demoSection}>
-              <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>Điền nhanh tài khoản test</Text>
-                <View style={styles.dividerLine} />
+                {/* Remember Me & Forgot Password Row */}
+                <View style={styles.optionsRow}>
+                  <TouchableOpacity
+                    style={styles.rememberRow}
+                    onPress={() => setRememberMe((prev) => !prev)}
+                    activeOpacity={0.75}
+                  >
+                    <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
+                      {rememberMe ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
+                    </View>
+                    <Text style={styles.rememberText}>Ghi nhớ đăng nhập</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity onPress={handleForgotPassword} activeOpacity={0.75}>
+                    <Text style={styles.forgotText}>Quên mật khẩu?</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Primary Submit Pill Button */}
+                <TouchableOpacity
+                  style={[styles.primaryBtn, isLoading && styles.primaryBtnDisabled]}
+                  onPress={() => void handleSubmit(onSubmit)()}
+                  disabled={isLoading}
+                  activeOpacity={0.88}
+                >
+                  {isLoading ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.primaryBtnText}>Đăng nhập</Text>
+                  )}
+                </TouchableOpacity>
               </View>
 
-              <View style={styles.demoButtonsRow}>
-                <TouchableOpacity
-                  style={styles.demoPill}
-                  onPress={() => fillQuick('admin@aln.local', 'Admin@123')}
-                  activeOpacity={0.75}
-                >
-                  <FontAwesome5 name="user-shield" size={13} color="#E85D2A" />
-                  <Text style={styles.demoPillText}>Admin</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.demoPill}
-                  onPress={() => fillQuick('staff@aln.local', 'Staff@123')}
-                  activeOpacity={0.75}
-                >
-                  <FontAwesome5 name="concierge-bell" size={13} color="#6B635B" />
-                  <Text style={styles.demoPillText}>Staff</Text>
-                </TouchableOpacity>
+              {/* Bottom Switch to Register */}
+              <View style={styles.footerSwitch}>
+                <Text style={styles.footerText}>Chưa có tài khoản? </Text>
+                <Link href="/(auth)/register" asChild>
+                  <TouchableOpacity activeOpacity={0.75}>
+                    <Text style={styles.footerLink}>Đăng ký ngay</Text>
+                  </TouchableOpacity>
+                </Link>
               </View>
-            </View>
-
-            {/* Register Link */}
-            <View style={styles.footerRow}>
-              <Text style={styles.footerLabel}>Chưa có tài khoản? </Text>
-              <Link href="/(auth)/register" style={styles.registerLink}>
-                Tạo tài khoản nhân viên
-              </Link>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -281,218 +322,295 @@ export default function Login() {
 const styles = StyleSheet.create({
   outerWrapper: {
     flex: 1,
-    backgroundColor: Platform.OS === 'web' ? '#F2ECE4' : '#FAF7F2',
-    alignItems: 'center',
+    backgroundColor: Platform.OS === 'web' ? '#F2ECE4' : HEADER_BG,
+    alignItems: Platform.OS === 'web' ? 'center' : 'stretch',
   },
   frame: {
     flex: 1,
     width: '100%',
-    maxWidth: Platform.OS === 'web' ? 440 : undefined,
-    backgroundColor: '#FAF7F2',
+    maxWidth: Platform.OS === 'web' ? 460 : undefined,
+    backgroundColor: HEADER_BG,
     ...(Platform.OS === 'web'
       ? {
           shadowColor: '#1F1A17',
           shadowOffset: { width: 0, height: 12 },
-          shadowOpacity: 0.08,
-          shadowRadius: 28,
+          shadowOpacity: 0.1,
+          shadowRadius: 32,
         }
       : {}),
   },
-  flexOne: {
-    flex: 1,
-  },
+  flexOne: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 32,
   },
-  topBar: {
+  brandHeader: {
+    backgroundColor: HEADER_BG,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 28,
+    minHeight: 230,
+    justifyContent: 'space-between',
+  },
+  topNavRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 24,
   },
   backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#EAE3DA',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1F1A17',
+    borderWidth: 1,
+    borderColor: '#EDE4DA',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2,
   },
-  headerBlock: {
-    marginBottom: 26,
-    gap: 8,
+  brandCenter: {
+    alignItems: 'center',
+    marginTop: 6,
   },
-  title: {
-    fontSize: 30,
+  logoCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 10,
+    borderWidth: 2,
+    borderColor: '#FDE3D7',
+    shadowColor: TERRACOTTA,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 14,
+    elevation: 4,
+    overflow: 'hidden',
+  },
+  logoImage: {
+    width: 68,
+    height: 68,
+  },
+  brandName: {
+    marginTop: 12,
+    fontSize: 22,
+    fontWeight: '900',
+    color: TERRACOTTA,
+    letterSpacing: 0.3,
+  },
+  brandTagline: {
+    marginTop: 3,
+    fontSize: 12.5,
+    color: TEXT_MUTED,
+    fontWeight: '500',
+  },
+  formSheet: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 32,
+    shadowColor: '#2A1E18',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  formHeader: {
+    marginBottom: 20,
+  },
+  formTitle: {
+    fontSize: 26,
     fontWeight: '800',
-    color: '#1F1A17',
-    letterSpacing: -0.5,
+    color: TEXT_DARK,
   },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#6B635B',
+  formSubtitle: {
+    marginTop: 6,
+    fontSize: 13.5,
+    color: TEXT_MUTED,
+    lineHeight: 20,
   },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#FEE2E2',
+    gap: 8,
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
     borderColor: '#FECACA',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
     borderRadius: 14,
-    marginBottom: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 14,
   },
   errorBannerText: {
     flex: 1,
     fontSize: 13,
-    lineHeight: 18,
     color: '#B91C1C',
     fontWeight: '600',
+    lineHeight: 18,
   },
-  formBlock: {
+  infoBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#FFF3ED',
+    borderWidth: 1,
+    borderColor: '#FBD5C6',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 14,
+  },
+  infoBannerText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: TERRACOTTA_DARK,
+    fontWeight: '600',
+    lineHeight: 18,
+  },
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#DCFCE7',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 14,
+  },
+  successBannerText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#15803D',
+    fontWeight: '700',
+  },
+  formFields: {
     gap: 16,
   },
   fieldGroup: {
-    gap: 7,
+    gap: 6,
   },
   fieldLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#3D352E',
-    marginLeft: 2,
+    color: TEXT_DARK,
+    marginLeft: 4,
   },
-  inputWrapper: {
+  inputPill: {
     flexDirection: 'row',
     alignItems: 'center',
     height: 52,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderColor: BORDER_DEFAULT,
+    backgroundColor: '#FAFAFA',
+    paddingHorizontal: 16,
+  },
+  inputPillFocused: {
+    borderColor: TERRACOTTA,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#EAE3DA',
-    paddingHorizontal: 14,
   },
-  inputWrapperFocused: {
-    borderColor: '#E85D2A',
-    shadowColor: '#E85D2A',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-  },
-  inputWrapperError: {
+  inputPillError: {
     borderColor: '#DC2626',
+    backgroundColor: '#FFFBFB',
   },
-  inputLeftIcon: {
-    width: 24,
-    alignItems: 'center',
-    marginRight: 8,
+  inputIcon: {
+    marginRight: 10,
   },
   input: {
     flex: 1,
-    fontSize: 15,
-    color: '#1F1A17',
+    fontSize: 14.5,
+    color: TEXT_DARK,
     paddingVertical: 0,
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
   eyeButton: {
-    padding: 6,
-    marginLeft: 4,
+    paddingLeft: 8,
+    paddingVertical: 4,
   },
   fieldError: {
     fontSize: 12,
     color: '#DC2626',
-    marginLeft: 4,
-    fontWeight: '500',
+    fontWeight: '600',
+    marginLeft: 8,
   },
-  submitButton: {
-    marginTop: 10,
-    width: '100%',
-    height: 54,
-    borderRadius: 999,
-    backgroundColor: '#E85D2A',
+  optionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 2,
+    marginBottom: 4,
+  },
+  rememberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: '#D1D5DB',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#E85D2A',
+  },
+  checkboxChecked: {
+    backgroundColor: TERRACOTTA,
+    borderColor: TERRACOTTA,
+  },
+  rememberText: {
+    fontSize: 13,
+    color: TEXT_MUTED,
+    fontWeight: '600',
+  },
+  forgotText: {
+    fontSize: 13,
+    color: TERRACOTTA,
+    fontWeight: '700',
+  },
+  primaryBtn: {
+    height: 54,
+    borderRadius: 28,
+    backgroundColor: TERRACOTTA,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+    shadowColor: TERRACOTTA,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.25,
     shadowRadius: 12,
     elevation: 4,
   },
-  submitButtonDisabled: {
-    opacity: 0.7,
+  primaryBtnDisabled: {
+    opacity: 0.72,
   },
-  submitButtonText: {
-    color: '#FFFDF9',
+  primaryBtnText: {
+    color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.2,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
-  demoSection: {
-    marginTop: 30,
-    gap: 14,
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#E6DDD3',
-  },
-  dividerText: {
-    fontSize: 12,
-    color: '#8C8278',
-    fontWeight: '600',
-  },
-  demoButtonsRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  demoPill: {
-    flex: 1,
-    height: 44,
-    borderRadius: 999,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2D9CE',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  demoPillText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#3D352E',
-  },
-  footerRow: {
-    marginTop: 'auto',
-    paddingTop: 28,
+  footerSwitch: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    flexWrap: 'wrap',
+    marginTop: 26,
   },
-  footerLabel: {
-    fontSize: 14,
-    color: '#6B635B',
+  footerText: {
+    fontSize: 13.5,
+    color: TEXT_MUTED,
   },
-  registerLink: {
-    fontSize: 14,
-    color: '#E85D2A',
-    fontWeight: '700',
+  footerLink: {
+    fontSize: 13.5,
+    color: TERRACOTTA,
+    fontWeight: '800',
   },
 });

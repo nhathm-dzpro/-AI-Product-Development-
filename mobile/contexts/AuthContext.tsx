@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { setAuthToken } from '../services/api';
 import { authService } from '../services/auth.service';
 import { queryClient } from '../lib/query-client';
@@ -12,8 +20,8 @@ interface AuthContextValue {
   user: User | null;
   token: string | null;
   isLoading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (name: string, email: string, password: string) => Promise<void>;
+  signIn: (identifier: string, password: string, rememberMe?: boolean) => Promise<void>;
+  signUp: (name: string, email: string, password: string, phone?: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -81,22 +89,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const persistSession = useCallback(async (authTokenValue: string, authUser: User) => {
-    setAuthToken(authTokenValue);
-    setToken(authTokenValue);
-    setUser(authUser);
-    await Promise.all([
-      storage.setItem(TOKEN_KEY, authTokenValue),
-      storage.setItem(USER_KEY, JSON.stringify(authUser)),
-    ]);
-  }, []);
+  const persistSession = useCallback(
+    async (authTokenValue: string, authUser: User, persistToDisk = true) => {
+      setAuthToken(authTokenValue);
+      setToken(authTokenValue);
+      setUser(authUser);
+      if (persistToDisk) {
+        await Promise.all([
+          storage.setItem(TOKEN_KEY, authTokenValue),
+          storage.setItem(USER_KEY, JSON.stringify(authUser)),
+        ]);
+      } else {
+        await Promise.all([storage.removeItem(TOKEN_KEY), storage.removeItem(USER_KEY)]);
+      }
+    },
+    []
+  );
 
   const signIn = useCallback(
-    async (email: string, password: string) => {
+    async (identifier: string, password: string, rememberMe = true) => {
       setIsLoading(true);
       try {
-        const authData = await authService.login(email, password);
-        await persistSession(authData.token, authData.user);
+        const authData = await authService.login(identifier, password);
+        await persistSession(authData.token, authData.user, rememberMe);
       } finally {
         setIsLoading(false);
       }
@@ -105,11 +120,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (name: string, email: string, password: string) => {
+    async (name: string, email: string, password: string, phone?: string) => {
       setIsLoading(true);
       try {
-        const authData = await authService.register(name, email, password);
-        await persistSession(authData.token, authData.user);
+        const authData = await authService.register(name, email, password, phone);
+        await persistSession(authData.token, authData.user, true);
       } finally {
         setIsLoading(false);
       }
