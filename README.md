@@ -28,6 +28,7 @@
 - [x] **Hóa đơn tuần tự & Xuất Excel chuẩn in ấn (`.xlsx`)** — Sinh số hóa đơn `CN01-INV-YYYYMMDD-XXXX`, lưu lịch sử giá món, tự động trả bàn trống và xuất file Excel trên Web & Mobile.
 - [x] **Quản lý Thực đơn (Menu CRUD) & Kho nguyên liệu** — Quản lý danh mục/món ăn, nhập kho, kiểm kê điều chỉnh tồn kho, lịch sử giao dịch và cảnh báo sắp hết hàng.
 - [x] **Dashboard & Báo cáo thống kê (Analytics)** — Theo dõi doanh thu, chi phí, số lượng đơn và top món bán chạy theo thời gian thực.
+- [x] **Web Admin Dashboard (`web/` — Desktop POS):** ứng dụng quản trị & thu ngân độc lập (Vite + React + Tailwind CSS) gồm Tổng quan KPI, Sơ đồ bàn & thanh toán VietQR, Thực đơn & BOM, Lịch sử hóa đơn xuất Excel/CSV và Quản lý tài khoản nhận tiền.
 - [ ] **Trợ lý ảo AI Restaurant Copilot** — Đang tích hợp truy vấn dữ liệu thật & Google Gemini API.
 
 ---
@@ -79,7 +80,8 @@
 
 | Tầng hệ thống | Công nghệ chính |
 | :--- | :--- |
-| **Frontend (Mobile & Web)** | Expo SDK 58, React Native 0.88, React 19.3, Expo Router, React Native Web, TypeScript, `@expo/vector-icons`, `xlsx`, `expo-file-system`, `expo-sharing`, VietQR Dynamic Image API |
+| **Web Admin Dashboard (`web/`)** | Vite 6, React 19, TypeScript, Tailwind CSS 4, React Router 7, Lucide Icons, Axios, `xlsx` |
+| **Frontend Mobile (`mobile/`)** | Expo SDK 58, React Native 0.88, React 19.3, Expo Router, React Native Web, TypeScript, `@expo/vector-icons`, `xlsx`, `expo-file-system`, `expo-sharing`, VietQR Dynamic Image API |
 | **Backend API** | Node.js 22, Express 4.21, TypeScript 5.6, Zod, JWT (`jsonwebtoken`), `bcryptjs`, `tsx` |
 | **Database & Infra** | PostgreSQL 16 (`docker-compose.yml`), Prisma ORM 5.22 (`prisma.$transaction`) |
 | **AI Copilot (Đang hoàn thiện)** | Controlled backend tool boundaries + Google Gemini API |
@@ -115,7 +117,21 @@ npm --prefix backend run dev
 
 Backend chạy mặc định tại `http://localhost:5000` (`GET /api/health`).
 
-### Bước 4: Cài đặt & Khởi chạy Mobile / Web (Expo)
+### Bước 4: Khởi chạy đồng thời Web Admin (`web/`) & Mobile (`mobile/`)
+
+Mở 2 cửa sổ terminal riêng tại thư mục gốc để chạy song song cùng Backend:
+
+**Terminal 2 — Web Admin Dashboard (Desktop quản trị & thu ngân):**
+
+```powershell
+npm --prefix web install
+Copy-Item web\.env.example web\.env
+npm --prefix web run dev
+```
+
+Mở trình duyệt tại **`http://localhost:5173`** (tự kết nối tới Backend `http://localhost:5000/api`).
+
+**Terminal 3 — Mobile App & Khách gọi món QR (Expo):**
 
 ```powershell
 npm --prefix mobile install --legacy-peer-deps
@@ -123,7 +139,7 @@ Copy-Item mobile\.env.example mobile\.env
 npm --prefix mobile start
 ```
 
-- **Trình duyệt Web:** nhấn phím **`w`** trong terminal Expo (`http://localhost:8081`).
+- **Trình duyệt Web (Expo Web / Trang QR khách):** nhấn phím **`w`** trong terminal Expo (`http://localhost:8081`).
 - **Điện thoại (Expo Go SDK 58):** quét mã QR trên terminal khi cùng mạng Wi-Fi.
 
 ---
@@ -152,6 +168,9 @@ ALNrestaurant/
 │   ├── components/           # Modals (BankAccounts, PaymentCheckout, InvoiceReceipt), VietQRCard, Charts
 │   ├── services/             # Axios API client & services
 │   └── utils/                # exportInvoiceExcel.ts, format.ts, storage.ts
+├── web/                      # Web Admin Dashboard độc lập (Vite + React + Tailwind CSS)
+│   ├── public/               # logo-aln.png
+│   └── src/                  # pages/ (Login, Dashboard, Tables, Menu, Orders, Settings), components/, services/, utils/
 ├── docs/                     # Tài liệu đặc tả yêu cầu sản phẩm (PRD)
 ├── docker-compose.yml        # PostgreSQL 16 local
 └── README.md                 # Tài liệu tổng quan dự án
@@ -165,5 +184,7 @@ ALNrestaurant/
 npm --prefix backend run typecheck
 npm --prefix backend run build
 npm --prefix backend run lint
+npm --prefix web run typecheck
+npm --prefix web run build
 npm --prefix mobile run typecheck
 ```
