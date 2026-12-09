@@ -20,8 +20,9 @@ docker compose up -d
 ```powershell
 cd backend
 npm install
-Copy-Item .env.example .env    # Thiết lập DATABASE_URL, DIRECT_URL, JWT_SECRET
+Copy-Item .env.example .env    # Thiết lập DATABASE_URL, DIRECT_URL, JWT_SECRET, VIETQR_* (fallback)
 npx prisma migrate dev
+npx prisma generate
 npx prisma db seed
 ```
 
@@ -43,14 +44,14 @@ curl http://localhost:5000/api/health
 
 ---
 
-## Cơ sở dữ liệu (14 Models Prisma)
+## Cơ sở dữ liệu (15 Models Prisma)
 
 Định nghĩa chi tiết tại [prisma/schema.prisma](prisma/schema.prisma):
 
 - **Nhân sự & Phân quyền:** `User` (`email @unique`, `phone @unique?`, `Role`: `ADMIN` | `STAFF`)
 - **Thực đơn & Định lượng BOM:** `Category`, `Product`, `Ingredient`, `Recipe`
-- **Bàn ăn & Đơn hàng QR:** `Table` (`AVAILABLE` | `OCCUPIED`), `Order` (`PENDING` | `CONFIRMED` | `COMPLETED` | `PAID` | `CANCELLED`), `OrderItem`
-- **Hóa đơn & Thanh toán:** `Invoice` (UUID + `invoiceNumber` tuần tự `CN01-INV-YYYYMMDD-XXXX`), `InvoiceItem` (snapshot tên & đơn giá tại thời điểm bán), `Payment` (`CASH` | `BANK_TRANSFER` | `CARD` | `EWALLET`)
+- **Bàn ăn & Đơn hàng QR:** `Table` (`AVAILABLE` | `OCCUPIED`), `Order` (`PENDING` | `CONFIRMED` | `COMPLETED` | `PAID` | `CANCELLED`, kèm `paymentMethod` & `paymentStatus`), `OrderItem`
+- **Hóa đơn & Thanh toán:** `Invoice` (UUID + `invoiceNumber` tuần tự `CN01-INV-YYYYMMDD-XXXX`), `InvoiceItem` (snapshot tên & đơn giá tại thời điểm bán), `Payment` (`CASH` | `BANK_TRANSFER` | `CARD` | `EWALLET`), `BankAccount` (lưu danh sách tài khoản ngân hàng / Ví MoMo nhận tiền VietQR kèm cờ `isDefault`, `isActive`)
 - **Kho & Tài chính:** `InventoryTransaction` (`IMPORT` | `EXPORT` | `ADJUSTMENT`), `Expense`, `Supplier`
 
 Dữ liệu mẫu (`npx prisma db seed`, [prisma/seed.ts](prisma/seed.ts)) tạo sẵn tài khoản `admin@aln.local` / `0901000001` (`Admin@123`), `staff@aln.local` / `0901000002` (`Staff@123`), 5 bàn (`Bàn 1` – `Bàn 5`), 8 danh mục, 25 món ăn có hình ảnh thật kèm 73 công thức `Recipe`, 28 nguyên liệu (gồm 2 nguyên liệu `low_stock` để demo cảnh báo), 2 nhà cung cấp và 2 chi phí mẫu.
@@ -68,13 +69,19 @@ Toàn bộ route được gắn trong [src/app.ts](src/app.ts) sử dụng `auth
 - `GET /api/auth/me` — Lấy thông tin tài khoản hiện tại *(yêu cầu Bearer JWT)*.
 - `GET /api/public/menu?table=...&token=...` — Trả về thực đơn khả dụng cho khách tại bàn QR (ẩn giá vốn/công thức).
 - `POST /api/public/orders` — Khách hàng tại bàn gửi đơn gọi món, tạo đơn `PENDING` và chuyển bàn sang `OCCUPIED`.
+- `GET /api/payments/vietqr/:orderId?bankAccountId=...` — Sinh mã VietQR động theo tổng tiền đơn hàng (`finalAmount`), ưu tiên tài khoản `BankAccount` được chọn hoặc mặc định trong DB, fallback an toàn về biến môi trường `VIETQR_*`.
 
 ### 2. Endpoints vận hành (`ADMIN` & `STAFF`)
-- **Đơn hàng (`/api/orders`):** `GET /`, `GET /:id`, `POST /`, `PATCH /:id/status` (duyệt `CONFIRMED`/`COOKING`, hoàn tất `COMPLETED` chạy `prisma.$transaction` trừ kho theo `Recipe` BOM & ghi log `EXPORT`, thanh toán `PAID`, hủy `CANCELLED`).
-- **Hóa đơn & Thanh toán (`/api/invoices`):**
+- **Đơn hàng & Duyệt thanh toán (`/api/orders`):**
+  - `GET /`, `GET /:id`, `POST /`, `PATCH /:id/status` (duyệt `CONFIRMED`, hoàn tất `COMPLETED` chạy `prisma.$transaction` trừ kho theo `Recipe` BOM & ghi log `EXPORT`, hủy `CANCELLED`).
+  - `POST /api/orders/:id/pay` — Nhân viên / Thu ngân xác nhận đã nhận tiền (`CASH` hoặc `QR_TRANSFER` / `BANK_TRANSFER`), tự động lập hóa đơn `Invoice`, ghi nhận `Payment`, chuyển đơn sang `PAID` và giải phóng bàn về `AVAILABLE`.
+- **Hóa đơn & Phiếu thu (`/api/invoices`):**
   - `POST /api/invoices/from-order/:orderId` — Sinh số hóa đơn tuần tự `CN01-INV-YYYYMMDD-XXXX` theo múi giờ Việt Nam (dùng `prisma.$transaction` + PostgreSQL advisory lock, không tái sử dụng số đã hủy), snapshot `InvoiceItem`, tạo `Payment`, cập nhật `Order=PAID` và giải phóng `Table=AVAILABLE`.
   - `GET /api/invoices/:id` — Lấy chi tiết hóa đơn theo ID.
   - `GET /api/invoices/by-order/:orderId` — Tra cứu hóa đơn theo mã đơn hàng.
+- **Tài khoản nhận tiền QR (`/api/bank-accounts`):**
+  - `GET /api/bank-accounts` *(ADMIN & STAFF)* — Lấy danh sách tài khoản đang hoạt động (`isActive = true`), ưu tiên tài khoản `isDefault = true` lên đầu.
+  - `POST /api/bank-accounts`, `PATCH /api/bank-accounts/:id/default`, `DELETE /api/bank-accounts/:id` *(chỉ `ADMIN`)*.
 - **Bàn ăn (`/api/tables`):** `GET /`, `GET /:id` *(ADMIN & STAFF)*; `POST /`, `POST /:id/reset-qr`, `PATCH /:id`, `DELETE /:id` *(chỉ `ADMIN`)*.
 - **Món ăn (`/api/products`):** `GET /`, `GET /:id` *(ADMIN & STAFF)*; `POST /`, `PUT/PATCH /:id`, `DELETE /:id` *(chỉ `ADMIN`)*.
 
