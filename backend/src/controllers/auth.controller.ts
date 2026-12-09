@@ -5,14 +5,25 @@ import { ok } from '../utils/response.js';
 import type { AuthedRequest } from '../middlewares/auth.middleware.js';
 
 export const register = asyncHandler(async (req, res: Response) => {
-  const { name, email, password } = req.body as { name: string; email: string; password: string };
-  const data = await authService.register(name, email, password);
+  const { name, email, phone, password } = req.body as {
+    name: string;
+    email: string;
+    phone?: string;
+    password: string;
+  };
+  const data = await authService.register(name, email, password, phone);
   res.status(201).json(ok(data));
 });
 
 export const login = asyncHandler(async (req, res: Response) => {
-  const { email, password } = req.body as { email: string; password: string };
-  const data = await authService.login(email, password);
+  const { identifier, email, phone, password } = req.body as {
+    identifier?: string;
+    email?: string;
+    phone?: string;
+    password: string;
+  };
+  const loginId = (identifier ?? email ?? phone ?? '').trim();
+  const data = await authService.login(loginId, password);
   res.json(ok(data));
 });
 

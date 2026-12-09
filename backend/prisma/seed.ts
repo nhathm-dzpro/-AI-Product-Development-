@@ -12,10 +12,11 @@ async function main(): Promise<void> {
 
   const admin = await prisma.user.upsert({
     where: { email: 'admin@aln.local' },
-    update: {},
+    update: { phone: '0901000001' },
     create: {
       name: 'Admin',
       email: 'admin@aln.local',
+      phone: '0901000001',
       password: adminPassword,
       role: 'ADMIN',
     },
@@ -23,10 +24,11 @@ async function main(): Promise<void> {
 
   const staff = await prisma.user.upsert({
     where: { email: 'staff@aln.local' },
-    update: {},
+    update: { phone: '0901000002' },
     create: {
       name: 'Staff',
       email: 'staff@aln.local',
+      phone: '0901000002',
       password: staffPassword,
       role: 'STAFF',
     },
