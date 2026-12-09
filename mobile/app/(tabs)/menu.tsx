@@ -43,6 +43,7 @@ export default function MenuScreen() {
   const [showOnly, setShowOnly] = useState<'all' | 'available' | 'unavailable'>('all');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editItem, setEditItem] = useState<BackendProduct | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const fetchData = useCallback(async () => {
     try {
@@ -201,10 +202,18 @@ export default function MenuScreen() {
         ) : (
           filtered.map((item) => {
             const isAvailable = item.status === 'AVAILABLE';
+            const showImage = Boolean(item.imageUrl) && !failedImages[item.id];
             return (
               <View key={item.id} style={styles.productCard}>
-                {item.imageUrl ? (
-                  <Image source={{ uri: item.imageUrl }} style={styles.productImage} resizeMode="cover" />
+                {showImage ? (
+                  <Image
+                    source={{ uri: item.imageUrl! }}
+                    style={styles.productImage}
+                    resizeMode="cover"
+                    onError={() =>
+                      setFailedImages((prev) => ({ ...prev, [item.id]: true }))
+                    }
+                  />
                 ) : (
                   <View style={styles.productImagePlaceholder}>
                     <Ionicons name="restaurant" size={28} color={Colors.primary} />

@@ -364,14 +364,20 @@ export const inventoryService = {
     const res = await api.get<ApiResponse<BackendInventoryTx[]>>('/inventory/transactions');
     return res.data.data;
   },
-  async importStock(data: { ingredientId: string; quantity: number; unitPrice?: number }) {
+  async importStock(data: {
+    ingredientId: string;
+    quantity: number;
+    unitPrice?: number;
+    supplierName?: string;
+    note?: string;
+  }) {
     const res = await api.post<ApiResponse<{ ingredient: BackendIngredient; transaction: BackendInventoryTx }>>(
       '/inventory/import',
       data
     );
     return res.data.data;
   },
-  async adjustStock(data: { ingredientId: string; stockQuantity: number }) {
+  async adjustStock(data: { ingredientId: string; stockQuantity: number; reason?: string }) {
     const res = await api.post<ApiResponse<{ ingredient: BackendIngredient; transaction: BackendInventoryTx }>>(
       '/inventory/adjust',
       data
