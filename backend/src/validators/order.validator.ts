@@ -26,3 +26,21 @@ export const updateOrderStatusSchema = z.object({
     status: z.string().min(1, 'Status is required'),
   }),
 });
+
+export const payOrderSchema = z.object({
+  params: z.object({
+    id: z.string().min(1, 'Order ID is required'),
+  }),
+  body: z
+    .object({
+      paymentMethod: z
+        .enum(['CASH', 'QR_TRANSFER', 'BANK_TRANSFER', 'CARD', 'EWALLET'])
+        .optional(),
+      method: z.enum(['CASH', 'QR_TRANSFER', 'BANK_TRANSFER', 'CARD', 'EWALLET']).optional(),
+      amountPaid: z.number().min(0).optional(),
+      transactionRef: z.string().trim().max(120).optional().nullable(),
+      note: z.string().trim().max(500).optional().nullable(),
+    })
+    .optional()
+    .default({}),
+});

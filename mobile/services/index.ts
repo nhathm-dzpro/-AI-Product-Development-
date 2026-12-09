@@ -40,6 +40,8 @@ export interface BackendOrderItem {
   };
 }
 
+export type OrderPaymentStatus = 'UNPAID' | 'AWAITING_CONFIRMATION' | 'PAID';
+
 export interface BackendOrder {
   id: string;
   userId?: string | null;
@@ -49,6 +51,8 @@ export interface BackendOrder {
   finalAmount: number | string;
   status: 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'PAID' | 'CANCELLED';
   paymentMethod: 'CASH' | 'CARD' | 'TRANSFER' | 'OTHER';
+  paymentStatus?: OrderPaymentStatus;
+  paymentRequestedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   table?: {
@@ -253,9 +257,41 @@ export interface BackendInvoice {
   };
 }
 
+export type PaymentMethodPayload = 'CASH' | 'QR_TRANSFER' | 'BANK_TRANSFER' | 'CARD' | 'EWALLET';
+
+export interface BankAccountItem {
+  id: string;
+  bankId: string;
+  bankName: string;
+  accountNo: string;
+  accountName: string;
+  isDefault: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VietQRPaymentInfo {
+  orderId: string;
+  orderCode: string;
+  tableName: string;
+  bankAccountId?: string | null;
+  bankId: string;
+  bankName?: string;
+  accountNo: string;
+  accountName: string;
+  template: string;
+  amount: number;
+  transferContent: string;
+  orderStatus: BackendOrder['status'];
+  paymentStatus: OrderPaymentStatus;
+  paymentRequestedAt?: string | null;
+  qrUrl: string;
+}
+
 export interface CreateInvoiceFromOrderPayload {
   branchCode?: string;
-  method?: InvoicePaymentMethod;
+  method?: PaymentMethodPayload;
   amountPaid?: number;
   discountAmount?: number;
   serviceFee?: number;
@@ -284,6 +320,71 @@ export const publicService = {
     const res = await api.post<ApiResponse<BackendOrder>>('/public/orders', data);
     return res.data.data;
   },
+
+  async requestPaymentConfirmation(
+    orderId: string,
+    token: string
+  ): Promise<{
+    orderId: string;
+    orderStatus: BackendOrder['status'];
+    paymentStatus: OrderPaymentStatus;
+    paymentRequestedAt?: string | null;
+    message: string;
+  }> {
+    const res = await api.post<
+      ApiResponse<{
+        orderId: string;
+        orderStatus: BackendOrder['status'];
+        paymentStatus: OrderPaymentStatus;
+        paymentRequestedAt?: string | null;
+        message: string;
+      }>
+    >(`/public/orders/${orderId}/request-payment-confirmation`, { token });
+    return res.data.data;
+  },
+};
+
+export const paymentService = {
+  async getVietQR(
+    orderId: string,
+    guestToken?: string,
+    bankAccountId?: string
+  ): Promise<VietQRPaymentInfo> {
+    const params: Record<string, string> = {};
+    if (guestToken) params.token = guestToken;
+    if (bankAccountId) params.bankAccountId = bankAccountId;
+    const res = await api.get<ApiResponse<VietQRPaymentInfo>>(`/payments/vietqr/${orderId}`, {
+      params: Object.keys(params).length > 0 ? params : undefined,
+    });
+    return res.data.data;
+  },
+};
+
+export const bankAccountService = {
+  async list(): Promise<BankAccountItem[]> {
+    const res = await api.get<ApiResponse<BankAccountItem[]>>('/bank-accounts');
+    return res.data.data;
+  },
+  async create(payload: {
+    bankId: string;
+    bankName: string;
+    accountNo: string;
+    accountName: string;
+    isDefault?: boolean;
+  }): Promise<BankAccountItem> {
+    const res = await api.post<ApiResponse<BankAccountItem>>('/bank-accounts', payload);
+    return res.data.data;
+  },
+  async setDefault(id: string): Promise<BankAccountItem> {
+    const res = await api.patch<ApiResponse<BankAccountItem>>(`/bank-accounts/${id}/default`);
+    return res.data.data;
+  },
+  async remove(id: string): Promise<{ deletedId: string; nextDefaultId: string | null }> {
+    const res = await api.delete<ApiResponse<{ deletedId: string; nextDefaultId: string | null }>>(
+      `/bank-accounts/${id}`
+    );
+    return res.data.data;
+  },
 };
 
 export const orderService = {
@@ -303,6 +404,19 @@ export const orderService = {
 
   async updateStatus(id: string, status: string): Promise<BackendOrder> {
     const res = await api.patch<ApiResponse<BackendOrder>>(`/orders/${id}/status`, { status });
+    return res.data.data;
+  },
+
+  async pay(
+    id: string,
+    payload: {
+      paymentMethod: PaymentMethodPayload;
+      amountPaid?: number;
+      transactionRef?: string;
+      note?: string;
+    }
+  ): Promise<BackendInvoice> {
+    const res = await api.post<ApiResponse<BackendInvoice>>(`/orders/${id}/pay`, payload);
     return res.data.data;
   },
 };

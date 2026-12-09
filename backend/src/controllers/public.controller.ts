@@ -228,3 +228,87 @@ export const submitPublicOrder = asyncHandler(async (req: Request, res: Response
 
   res.status(201).json(ok(createdOrder));
 });
+
+/**
+ * Guest clicks "Tôi đã chuyển khoản — Gửi nhân viên duyệt" on QR Web screen.
+ * Strictly marks paymentStatus = AWAITING_CONFIRMATION; NEVER auto-closes table or sets Order.status = PAID.
+ */
+export const requestPublicPaymentConfirmation = asyncHandler(async (req: Request, res: Response) => {
+  const { orderId } = req.params as { orderId: string };
+  const token = (
+    req.body?.token ??
+    req.body?.qrToken ??
+    req.body?.tableToken ??
+    req.query.token ??
+    req.query.qrToken
+  )?.trim?.();
+
+  if (!orderId || !token) {
+    res.status(400).json({ success: false, message: 'Thiếu mã đơn hàng hoặc mã QR bàn' });
+    return;
+  }
+
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      table: {
+        select: { id: true, tableNumber: true, qrToken: true, status: true },
+      },
+    },
+  });
+
+  if (!order) {
+    res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
+    return;
+  }
+
+  if (!order.table?.qrToken || order.table.qrToken !== token) {
+    res.status(403).json({ success: false, message: 'Mã QR bàn không hợp lệ cho đơn hàng này' });
+    return;
+  }
+
+  if (order.status === 'CANCELLED') {
+    res.status(400).json({ success: false, message: 'Đơn hàng đã bị hủy' });
+    return;
+  }
+
+  if (order.status === 'PAID') {
+    res.json(
+      ok({
+        orderId: order.id,
+        orderStatus: order.status,
+        paymentStatus: order.paymentStatus,
+        paymentRequestedAt: order.paymentRequestedAt,
+        message: 'Đơn hàng này đã được nhân viên xác nhận thanh toán.',
+      })
+    );
+    return;
+  }
+
+  const updated = await prisma.order.update({
+    where: { id: order.id },
+    data: {
+      paymentMethod: 'TRANSFER',
+      paymentStatus: 'AWAITING_CONFIRMATION',
+      paymentRequestedAt: new Date(),
+    },
+    select: {
+      id: true,
+      status: true,
+      paymentMethod: true,
+      paymentStatus: true,
+      paymentRequestedAt: true,
+    },
+  });
+
+  res.json(
+    ok({
+      orderId: updated.id,
+      orderStatus: updated.status,
+      paymentMethod: updated.paymentMethod,
+      paymentStatus: updated.paymentStatus,
+      paymentRequestedAt: updated.paymentRequestedAt,
+      message: 'Đã gửi yêu cầu xác nhận. Vui lòng đợi nhân viên kiểm tra giao dịch!',
+    })
+  );
+});

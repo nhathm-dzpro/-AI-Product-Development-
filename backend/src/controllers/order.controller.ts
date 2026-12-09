@@ -1,5 +1,6 @@
 import type { Response } from 'express';
 import type { AuthedRequest } from '../middlewares/auth.middleware.js';
+import { invoiceService, type PaymentMethodInput } from '../services/invoice.service.js';
 import { orderService } from '../services/order.service.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { ok } from '../utils/response.js';
@@ -39,4 +40,31 @@ export const updateOrderStatus = asyncHandler(async (req: AuthedRequest, res: Re
 
   const updatedOrder = await orderService.updateOrderStatus(id, status);
   res.json(ok(updatedOrder));
+});
+
+/**
+ * Manual payment confirmation by authenticated ADMIN / STAFF.
+ * Supports CASH, QR_TRANSFER (VietQR / MoMo), BANK_TRANSFER, CARD, EWALLET.
+ */
+export const payOrder = asyncHandler(async (req: AuthedRequest, res: Response) => {
+  const { id } = req.params as { id: string };
+  const body = (req.body ?? {}) as {
+    paymentMethod?: PaymentMethodInput;
+    method?: PaymentMethodInput;
+    amountPaid?: number;
+    transactionRef?: string | null;
+    note?: string | null;
+  };
+
+  const invoice = await invoiceService.createFromOrder({
+    orderId: id,
+    actorUserId: req.user?.id,
+    actorEmail: req.user?.email,
+    method: body.paymentMethod ?? body.method,
+    amountPaid: body.amountPaid,
+    transactionRef: body.transactionRef,
+    note: body.note,
+  });
+
+  res.status(200).json(ok(invoice));
 });

@@ -17,6 +17,7 @@ import { SearchBar } from '~/components/SearchBar';
 import { Badge } from '~/components/Badge';
 import { Button } from '../../components/ui/Button';
 import { InvoiceReceiptModal } from '../../components/InvoiceReceiptModal';
+import { PaymentCheckoutModal } from '../../components/PaymentCheckoutModal';
 import { Colors } from '~/constants/Colors';
 import {
   invoiceService,
@@ -87,6 +88,7 @@ export default function OrdersScreen() {
   const [search, setSearch] = useState('');
   const [activeStatus, setActiveStatus] = useState<string>('all');
   const [selectedOrder, setSelectedOrder] = useState<BackendOrder | null>(null);
+  const [checkoutOrder, setCheckoutOrder] = useState<BackendOrder | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [invoiceLoadingId, setInvoiceLoadingId] = useState<string | null>(null);
   const [activeInvoice, setActiveInvoice] = useState<BackendInvoice | null>(null);
@@ -131,29 +133,42 @@ export default function OrdersScreen() {
     void fetchOrders(false);
   };
 
+  const handleOpenCheckout = (order: BackendOrder) => {
+    setSelectedOrder(null);
+    setCheckoutOrder(order);
+  };
+
+  const handleCheckoutPaid = (invoice: BackendInvoice) => {
+    const paidOrderId = invoice.orderId;
+    setCheckoutOrder(null);
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === paidOrderId
+          ? {
+              ...o,
+              status: 'PAID',
+              paymentStatus: 'PAID',
+              table: o.table ? { ...o.table, status: 'AVAILABLE' } : o.table,
+            }
+          : o
+      )
+    );
+    setActiveInvoice(invoice);
+    setInvoiceModalVisible(true);
+    void fetchOrders(true);
+  };
+
   const handleUpdateStatus = async (orderId: string, targetStatus: string) => {
+    if (targetStatus === 'PAID') {
+      const target = orders.find((o) => o.id === orderId) ?? selectedOrder;
+      if (target) {
+        handleOpenCheckout(target);
+      }
+      return;
+    }
+
     setUpdatingId(orderId);
     try {
-      if (targetStatus === 'PAID') {
-        const invoice = await invoiceService.createFromOrder(orderId);
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === orderId
-              ? {
-                  ...o,
-                  status: 'PAID',
-                  table: o.table ? { ...o.table, status: 'AVAILABLE' } : o.table,
-                }
-              : o
-          )
-        );
-        setSelectedOrder(null);
-        setActiveInvoice(invoice);
-        setInvoiceModalVisible(true);
-        void fetchOrders(true);
-        return;
-      }
-
       const updated = await orderService.updateStatus(orderId, targetStatus);
       setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...updated } : o)));
       if (selectedOrder?.id === orderId) {
@@ -198,6 +213,15 @@ export default function OrdersScreen() {
 
   const pendingCount = useMemo(() => {
     return orders.filter((o) => o.status === 'PENDING').length;
+  }, [orders]);
+
+  const awaitingApprovalCount = useMemo(() => {
+    return orders.filter(
+      (o) =>
+        o.paymentStatus === 'AWAITING_CONFIRMATION' &&
+        o.status !== 'PAID' &&
+        o.status !== 'CANCELLED'
+    ).length;
   }, [orders]);
 
   const filteredOrders = useMemo(() => {
@@ -275,6 +299,15 @@ export default function OrdersScreen() {
           </View>
         ) : null}
 
+        {awaitingApprovalCount > 0 ? (
+          <View style={styles.awaitingSummaryBanner}>
+            <Ionicons name="notifications" size={18} color="#92400E" />
+            <Text style={styles.awaitingSummaryText}>
+              Có {awaitingApprovalCount} đơn khách đã báo chuyển khoản QR — Chờ nhân viên kiểm tra & duyệt!
+            </Text>
+          </View>
+        ) : null}
+
         <SearchBar value={search} onChangeText={setSearch} placeholder="Tìm mã đơn, tên bàn..." />
 
         {/* Status Filter Tabs */}
@@ -334,9 +367,16 @@ export default function OrdersScreen() {
             const tableName = order.table?.tableNumber || 'Bàn QR';
             const timeStr = formatDateTime(order.createdAt);
             const isUpdating = updatingId === order.id;
+            const isAwaitingQrApproval =
+              order.paymentStatus === 'AWAITING_CONFIRMATION' &&
+              order.status !== 'PAID' &&
+              order.status !== 'CANCELLED';
 
             return (
-              <View key={order.id} style={styles.orderCard}>
+              <View
+                key={order.id}
+                style={[styles.orderCard, isAwaitingQrApproval && styles.orderCardAwaiting]}
+              >
                 <TouchableOpacity onPress={() => setSelectedOrder(order)} activeOpacity={0.8}>
                   <View style={styles.cardHeader}>
                     <View style={styles.cardHeaderLeft}>
@@ -355,6 +395,15 @@ export default function OrdersScreen() {
 
                     <Badge label={getStatusLabel(order.status)} variant={getStatusVariant(order.status)} />
                   </View>
+
+                  {isAwaitingQrApproval ? (
+                    <View style={styles.awaitingCardBadge}>
+                      <Ionicons name="time" size={14} color="#B45309" />
+                      <Text style={styles.awaitingCardBadgeText}>
+                        Đã chuyển khoản — Chờ duyệt
+                      </Text>
+                    </View>
+                  ) : null}
 
                   {/* Items preview including kitchen notes */}
                   <View style={styles.itemsPreview}>
@@ -425,18 +474,16 @@ export default function OrdersScreen() {
                       </TouchableOpacity>
                     ) : order.status === 'COMPLETED' ? (
                       <TouchableOpacity
-                        style={[styles.actionBtn, styles.actionBtnPaid]}
-                        onPress={() => handleUpdateStatus(order.id, 'PAID')}
+                        style={[styles.actionBtn, styles.actionBtnVietQR]}
+                        onPress={() => handleOpenCheckout(order)}
                         disabled={isUpdating}
                       >
-                        {isUpdating ? (
-                          <ActivityIndicator size="small" color={Colors.primaryDark} />
-                        ) : (
-                          <>
-                            <Ionicons name="card" size={15} color={Colors.primaryDark} />
-                            <Text style={styles.actionBtnPaidText}>Xác nhận thanh toán (PAID)</Text>
-                          </>
-                        )}
+                        <Ionicons name="qr-code" size={15} color="#FFFFFF" />
+                        <Text style={styles.actionBtnText}>
+                          {isAwaitingQrApproval
+                            ? 'Kiểm tra & Duyệt tiền QR'
+                            : 'Thanh toán / VietQR'}
+                        </Text>
                       </TouchableOpacity>
                     ) : order.status === 'PAID' ? (
                       <TouchableOpacity
@@ -455,6 +502,18 @@ export default function OrdersScreen() {
                       </TouchableOpacity>
                     ) : null}
                   </View>
+                ) : null}
+
+                {isAwaitingQrApproval &&
+                (order.status === 'PENDING' || order.status === 'CONFIRMED') ? (
+                  <TouchableOpacity
+                    style={styles.quickApproveQrBar}
+                    onPress={() => handleOpenCheckout(order)}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="qr-code-outline" size={15} color="#FFFFFF" />
+                    <Text style={styles.actionBtnText}>Kiểm tra & Duyệt chuyển khoản QR</Text>
+                  </TouchableOpacity>
                 ) : null}
               </View>
             );
@@ -488,6 +547,16 @@ export default function OrdersScreen() {
               </View>
 
               <ScrollView contentContainerStyle={detailStyles.body} showsVerticalScrollIndicator={false}>
+                {selectedOrder.paymentStatus === 'AWAITING_CONFIRMATION' &&
+                selectedOrder.status !== 'PAID' ? (
+                  <View style={styles.awaitingCardBadge}>
+                    <Ionicons name="notifications" size={15} color="#B45309" />
+                    <Text style={styles.awaitingCardBadgeText}>
+                      Khách báo đã chuyển khoản QR — Chờ nhân viên kiểm tra & duyệt
+                    </Text>
+                  </View>
+                ) : null}
+
                 <View style={detailStyles.infoGrid}>
                   <View style={detailStyles.infoItem}>
                     <Ionicons name="restaurant" size={16} color={Colors.primary} />
@@ -550,9 +619,12 @@ export default function OrdersScreen() {
                     />
                   ) : selectedOrder.status === 'COMPLETED' ? (
                     <Button
-                      label="Xác nhận thanh toán (PAID)"
-                      onPress={() => handleUpdateStatus(selectedOrder.id, 'PAID')}
-                      loading={updatingId === selectedOrder.id}
+                      label={
+                        selectedOrder.paymentStatus === 'AWAITING_CONFIRMATION'
+                          ? 'Kiểm tra & Duyệt chuyển khoản QR'
+                          : 'Thanh toán / Hiện mã VietQR'
+                      }
+                      onPress={() => handleOpenCheckout(selectedOrder)}
                       variant="primary"
                       fullWidth
                     />
@@ -562,6 +634,21 @@ export default function OrdersScreen() {
                       onPress={() => handleOpenInvoice(selectedOrder)}
                       loading={invoiceLoadingId === selectedOrder.id}
                       variant="primary"
+                      fullWidth
+                    />
+                  ) : null}
+
+                  {selectedOrder.status !== 'COMPLETED' &&
+                  selectedOrder.status !== 'PAID' &&
+                  selectedOrder.status !== 'CANCELLED' ? (
+                    <Button
+                      label={
+                        selectedOrder.paymentStatus === 'AWAITING_CONFIRMATION'
+                          ? 'Kiểm tra & Duyệt chuyển khoản QR'
+                          : 'Thanh toán / Hiện mã VietQR'
+                      }
+                      onPress={() => handleOpenCheckout(selectedOrder)}
+                      variant="secondary"
                       fullWidth
                     />
                   ) : null}
@@ -583,6 +670,13 @@ export default function OrdersScreen() {
           </View>
         ) : null}
       </Modal>
+
+      <PaymentCheckoutModal
+        visible={!!checkoutOrder}
+        order={checkoutOrder}
+        onClose={() => setCheckoutOrder(null)}
+        onPaid={handleCheckoutPaid}
+      />
 
       <InvoiceReceiptModal
         visible={invoiceModalVisible}
@@ -702,6 +796,57 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   errorText: { flex: 1, fontSize: 13, color: Colors.danger, fontWeight: '600' },
+  awaitingSummaryBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  awaitingSummaryText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: '#92400E',
+    fontWeight: '800',
+  },
+  orderCardAwaiting: {
+    borderWidth: 1.5,
+    borderColor: '#F59E0B',
+  },
+  awaitingCardBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    marginTop: 6,
+  },
+  awaitingCardBadgeText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  actionBtnVietQR: {
+    backgroundColor: '#E85D2A',
+  },
+  quickApproveQrBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#E85D2A',
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
   tabs: { flexDirection: 'row', gap: 4, paddingRight: 16 },
   tab: {
     flexDirection: 'row',
