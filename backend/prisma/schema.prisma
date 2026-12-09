@@ -34,6 +34,12 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum OrderPaymentStatus {
+  UNPAID
+  AWAITING_CONFIRMATION
+  PAID
+}
+
 enum PaymentMethod {
   CASH
   CARD
@@ -154,16 +160,19 @@ model Order {
   totalAmount   Decimal       @db.Decimal(12, 2)
   discount      Decimal       @default(0) @db.Decimal(12, 2)
   finalAmount   Decimal       @db.Decimal(12, 2)
-  status        OrderStatus   @default(PENDING)
-  paymentMethod PaymentMethod @default(CASH)
-  items         OrderItem[]
-  invoices      Invoice[]
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  status             OrderStatus        @default(PENDING)
+  paymentMethod      PaymentMethod      @default(CASH)
+  paymentStatus      OrderPaymentStatus @default(UNPAID)
+  paymentRequestedAt DateTime?
+  items              OrderItem[]
+  invoices           Invoice[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
 
   @@index([userId])
   @@index([tableId])
   @@index([status])
+  @@index([paymentStatus])
   @@index([createdAt])
 }
 
@@ -285,4 +294,18 @@ model Payment {
   @@index([invoiceId])
   @@index([method])
   @@index([paidAt])
+}
+
+model BankAccount {
+  id          String   @id @default(uuid())
+  bankId      String
+  bankName    String
+  accountNo   String
+  accountName String
+  isDefault   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, isDefault])
 }

@@ -22,7 +22,13 @@ import { Input } from '../../components/ui/Input';
 import { Card } from '../../components/ui/Card';
 import { Colors } from '~/constants/Colors';
 import { useAuth } from '../../contexts/AuthContext';
-import { tableService, type TableItem } from '../../services';
+import { BankAccountsModal } from '../../components/BankAccountsModal';
+import {
+  bankAccountService,
+  tableService,
+  type BankAccountItem,
+  type TableItem,
+} from '../../services';
 
 const DEFAULT_TABLES: TableItem[] = [
   { id: 'cmwkc6xe20002qxkp67e4jr93', tableNumber: 'Bàn 1', qrToken: 'qr-table-1', status: 'OCCUPIED', createdAt: '', updatedAt: '' },
@@ -79,11 +85,14 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
   const isStaff = user?.role === 'STAFF';
+  const isAdmin = user?.role === 'ADMIN';
 
   const [pushNotif, setPushNotif] = useState(true);
   const [orderAlerts, setOrderAlerts] = useState(true);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
+  const [showBankAccountsModal, setShowBankAccountsModal] = useState(false);
+  const [bankAccounts, setBankAccounts] = useState<BankAccountItem[]>([]);
 
   // Table management states for ADMIN
   const [tables, setTables] = useState<TableItem[]>(DEFAULT_TABLES);
@@ -113,9 +122,31 @@ export default function SettingsScreen() {
     }
   }, [isStaff]);
 
+  const fetchBankAccounts = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const data = await bankAccountService.list();
+      setBankAccounts(data || []);
+    } catch {
+      // Keep current list on transient error
+    }
+  }, [isAdmin]);
+
   useEffect(() => {
-    fetchTables();
-  }, [fetchTables]);
+    let active = true;
+    const init = async () => {
+      if (!active) return;
+      await Promise.all([fetchTables(), fetchBankAccounts()]);
+    };
+    void init();
+    return () => {
+      active = false;
+    };
+  }, [fetchTables, fetchBankAccounts]);
+
+  const handleCloseBankAccountsModal = useCallback(() => {
+    setShowBankAccountsModal(false);
+  }, []);
 
   const handleOpenQRModal = () => {
     setShowQRModal(true);
@@ -133,7 +164,7 @@ export default function SettingsScreen() {
       setNewTableNumber('');
       setTables((prev) => [...prev, created]);
       Alert.alert('Thành công', `Đã thêm ${created.tableNumber} mới và tạo mã QR tự động!`);
-    } catch (e: any) {
+    } catch {
       // If offline/mock fallback
       const mockCreated: TableItem = {
         id: `mock-${Date.now()}`,
@@ -247,11 +278,24 @@ export default function SettingsScreen() {
           <Ionicons name="chevron-forward" size={20} color={Colors.gray300} />
         </TouchableOpacity>
 
-        {/* ADMIN ONLY: Table QR Code Management */}
-        {!isStaff ? (
+        {/* ADMIN ONLY: Table QR Code & Receiving Bank Account Management */}
+        {isAdmin ? (
           <>
-            <SectionHeader title="Quản lý mã QR bàn (Admin Only)" />
+            <SectionHeader title="Quản trị Quán & Thanh toán QR (Admin Only)" />
             <Card padding={0} style={styles.section}>
+              <SettingRow
+                icon="card"
+                iconColor="#E85D2A"
+                iconBg="#FFF1EB"
+                label="Tài khoản ngân hàng / Ví nhận QR"
+                value={(() => {
+                  const def = bankAccounts.find((a) => a.isDefault) ?? bankAccounts[0];
+                  if (!def) return 'Chưa thiết lập';
+                  return `${def.bankName} ••••${def.accountNo.slice(-4)}`;
+                })()}
+                onPress={() => setShowBankAccountsModal(true)}
+              />
+              <View style={styles.divider} />
               <SettingRow
                 icon="qr-code"
                 iconColor={Colors.primary}
@@ -549,6 +593,15 @@ export default function SettingsScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Admin Receiving Bank Accounts Manager Modal */}
+      {isAdmin ? (
+        <BankAccountsModal
+          visible={showBankAccountsModal}
+          onClose={handleCloseBankAccountsModal}
+          onChanged={setBankAccounts}
+        />
+      ) : null}
     </View>
   );
 }

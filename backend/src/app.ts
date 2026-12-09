@@ -6,6 +6,7 @@ import { errorMiddleware } from './middlewares/error.middleware.js';
 import { notFoundMiddleware } from './middlewares/not-found.middleware.js';
 import { analyticsRoutes } from './routes/analytics.routes.js';
 import { authRoutes } from './routes/auth.routes.js';
+import { bankAccountRoutes } from './routes/bank-account.routes.js';
 import { categoryRoutes } from './routes/category.routes.js';
 import { dashboardRoutes } from './routes/dashboard.routes.js';
 import { expenseRoutes } from './routes/expense.routes.js';
@@ -14,6 +15,7 @@ import { ingredientRoutes } from './routes/ingredient.routes.js';
 import { inventoryRoutes } from './routes/inventory.routes.js';
 import { invoiceRoutes } from './routes/invoice.routes.js';
 import { orderRoutes } from './routes/order.routes.js';
+import { paymentRoutes } from './routes/payment.routes.js';
 import { productRoutes } from './routes/product.routes.js';
 import { publicRoutes } from './routes/public.routes.js';
 import { recipeRoutes } from './routes/recipe.routes.js';
@@ -31,12 +33,14 @@ export function createApp(): express.Express {
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/public', publicRoutes);
+  app.use('/api/payments', paymentRoutes);
 
-  // Orders, Invoices, Products & Tables: accessible to ADMIN and STAFF
+  // Orders, Invoices, Products, Tables & BankAccounts (per-route RBAC inside router)
   app.use('/api/orders', authMiddleware, requireRole(['ADMIN', 'STAFF']), orderRoutes);
   app.use('/api/invoices', authMiddleware, requireRole(['ADMIN', 'STAFF']), invoiceRoutes);
   app.use('/api/products', authMiddleware, requireRole(['ADMIN', 'STAFF']), productRoutes);
   app.use('/api/tables', authMiddleware, requireRole(['ADMIN', 'STAFF']), tableRoutes);
+  app.use('/api/bank-accounts', authMiddleware, bankAccountRoutes);
 
   // Admin-only endpoints: locked down strictly to ADMIN
   app.use('/api/categories', authMiddleware, requireRole(['ADMIN']), categoryRoutes);

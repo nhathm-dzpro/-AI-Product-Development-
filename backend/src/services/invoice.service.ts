@@ -2,12 +2,14 @@ import type { InvoicePaymentMethod, PaymentMethod } from '@prisma/client';
 import { prisma } from '../config/database.js';
 import { HttpError } from './order.service.js';
 
+export type PaymentMethodInput = InvoicePaymentMethod | 'QR_TRANSFER';
+
 export interface CreateInvoiceFromOrderDto {
   orderId: string;
   actorUserId?: string | undefined;
   actorEmail?: string | undefined;
   branchCode?: string | undefined;
-  method?: InvoicePaymentMethod | undefined;
+  method?: PaymentMethodInput | undefined;
   amountPaid?: number | undefined;
   discountAmount?: number | undefined;
   serviceFee?: number | undefined;
@@ -16,6 +18,12 @@ export interface CreateInvoiceFromOrderDto {
   customerPhone?: string | null | undefined;
   transactionRef?: string | null | undefined;
   note?: string | null | undefined;
+}
+
+function normalizePaymentMethodInput(method?: PaymentMethodInput): InvoicePaymentMethod | undefined {
+  if (!method) return undefined;
+  if (method === 'QR_TRANSFER') return 'BANK_TRANSFER';
+  return method;
 }
 
 const DEFAULT_BRANCH_CODE = 'CN01';
@@ -109,7 +117,16 @@ export const invoiceService = {
           items: {
             include: {
               product: {
-                select: { id: true, name: true, sellingPrice: true },
+                select: {
+                  id: true,
+                  name: true,
+                  sellingPrice: true,
+                  recipes: {
+                    include: {
+                      ingredient: true,
+                    },
+                  },
+                },
               },
             },
           },
@@ -134,16 +151,56 @@ export const invoiceService = {
         return existingPaid;
       }
 
-      // Guard recipe stock deduction flow: order must be COMPLETED (or legacy PAID) before issuing PAID invoice
-      if (order.status !== 'COMPLETED' && order.status !== 'PAID') {
-        throw new HttpError(
-          400,
-          'Order must be COMPLETED (served & stock deducted) before payment and invoice issuance'
-        );
-      }
-
       if (order.items.length === 0) {
         throw new HttpError(400, 'Order has no items to invoice');
+      }
+
+      // If staff confirms manual payment before COMPLETED (e.g. prepaid VietQR),
+      // execute atomic Recipe BOM stock deduction inside this exact transaction so stock is never skipped.
+      if (order.status === 'PENDING' || order.status === 'CONFIRMED') {
+        const deductionsMap = new Map<
+          string,
+          { ingredientId: string; totalQuantity: number; currentPrice: number | null }
+        >();
+
+        for (const item of order.items) {
+          for (const recipe of item.product.recipes) {
+            const qty = Number(recipe.quantity) * item.quantity;
+            const existing = deductionsMap.get(recipe.ingredientId);
+            if (existing) {
+              existing.totalQuantity += qty;
+            } else {
+              deductionsMap.set(recipe.ingredientId, {
+                ingredientId: recipe.ingredientId,
+                totalQuantity: qty,
+                currentPrice: recipe.ingredient.currentPrice
+                  ? Number(recipe.ingredient.currentPrice)
+                  : null,
+              });
+            }
+          }
+        }
+
+        for (const deduction of deductionsMap.values()) {
+          await tx.ingredient.update({
+            where: { id: deduction.ingredientId },
+            data: { stockQuantity: { decrement: deduction.totalQuantity } },
+          });
+
+          await tx.inventoryTransaction.create({
+            data: {
+              ingredientId: deduction.ingredientId,
+              type: 'EXPORT',
+              quantity: deduction.totalQuantity,
+              ...(deduction.currentPrice !== null
+                ? {
+                    unitPrice: deduction.currentPrice,
+                    totalCost: deduction.currentPrice * deduction.totalQuantity,
+                  }
+                : {}),
+            },
+          });
+        }
       }
 
       // Resolve staff name
@@ -213,7 +270,9 @@ export const invoiceService = {
       const vatAmount = dto.vatAmount ?? 0;
       const totalAmount = Math.max(0, subtotal - discountAmount + serviceFee + vatAmount);
 
-      const paymentMethod = dto.method ?? mapOrderPaymentToInvoiceMethod(order.paymentMethod);
+      const paymentMethod =
+        normalizePaymentMethodInput(dto.method) ??
+        mapOrderPaymentToInvoiceMethod(order.paymentMethod);
       const amountPaid = dto.amountPaid !== undefined ? dto.amountPaid : totalAmount;
 
       if (amountPaid < totalAmount) {
@@ -261,11 +320,12 @@ export const invoiceService = {
         include: invoiceInclude,
       });
 
-      // Mark Order as PAID and sync paymentMethod/totals
+      // Mark Order as PAID and sync paymentStatus/paymentMethod/totals
       await tx.order.update({
         where: { id: order.id },
         data: {
           status: 'PAID',
+          paymentStatus: 'PAID',
           paymentMethod: mapInvoiceMethodToOrderPayment(paymentMethod),
           discount: discountAmount,
           finalAmount: totalAmount,

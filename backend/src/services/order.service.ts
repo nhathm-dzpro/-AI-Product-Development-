@@ -361,6 +361,7 @@ export const orderService = {
           where: { id: orderId },
           data: {
             status: 'PAID',
+            paymentStatus: 'PAID',
             updatedAt: new Date(),
           },
           include: orderInclude,

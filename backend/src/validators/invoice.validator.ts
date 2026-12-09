@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-const invoicePaymentMethodEnum = z.enum(['CASH', 'BANK_TRANSFER', 'CARD', 'EWALLET']);
+const invoicePaymentMethodEnum = z.enum([
+  'CASH',
+  'BANK_TRANSFER',
+  'QR_TRANSFER',
+  'CARD',
+  'EWALLET',
+]);
 
 export const createInvoiceFromOrderSchema = z.object({
   params: z.object({

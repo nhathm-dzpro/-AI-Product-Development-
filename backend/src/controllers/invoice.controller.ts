@@ -1,14 +1,13 @@
-import type { InvoicePaymentMethod } from '@prisma/client';
 import type { Response } from 'express';
 import type { AuthedRequest } from '../middlewares/auth.middleware.js';
-import { invoiceService } from '../services/invoice.service.js';
+import { invoiceService, type PaymentMethodInput } from '../services/invoice.service.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { ok } from '../utils/response.js';
 
 interface CreateInvoiceBody {
   branchCode?: string;
-  method?: InvoicePaymentMethod;
-  paymentMethod?: InvoicePaymentMethod;
+  method?: PaymentMethodInput;
+  paymentMethod?: PaymentMethodInput;
   amountPaid?: number;
   discountAmount?: number;
   serviceFee?: number;

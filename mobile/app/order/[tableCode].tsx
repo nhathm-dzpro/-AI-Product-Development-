@@ -15,7 +15,14 @@ import {
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { publicService, type PublicMenuItem, type PublicTableInfo } from '../../services';
+import {
+  paymentService,
+  publicService,
+  type PublicMenuItem,
+  type PublicTableInfo,
+  type VietQRPaymentInfo,
+} from '../../services';
+import { VietQRCard } from '../../components/VietQRCard';
 import { Colors } from '../../constants/Colors';
 import { formatDateTime } from '../../utils/format';
 
@@ -61,8 +68,28 @@ export default function GuestOrderScreen() {
   const [noteModalItem, setNoteModalItem] = useState<{ product: PublicMenuItem; currentNote: string } | null>(null);
   const [customNote, setCustomNote] = useState('');
 
-  // Placed Order Success state
+  // Placed Order Success & VietQR Payment state
   const [placedOrder, setPlacedOrder] = useState<any | null>(null);
+  const [showVietQR, setShowVietQR] = useState(false);
+  const [vietQrData, setVietQrData] = useState<VietQRPaymentInfo | null>(null);
+  const [vietQrLoading, setVietQrLoading] = useState(false);
+  const [vietQrError, setVietQrError] = useState<string | null>(null);
+
+  const loadVietQRForPlacedOrder = useCallback(
+    async (orderId: string) => {
+      setVietQrLoading(true);
+      setVietQrError(null);
+      try {
+        const info = await paymentService.getVietQR(orderId, token);
+        setVietQrData(info);
+      } catch (err: unknown) {
+        setVietQrError(err instanceof Error ? err.message : 'Không thể tải mã VietQR');
+      } finally {
+        setVietQrLoading(false);
+      }
+    },
+    [token]
+  );
 
   const fetchMenu = useCallback(async () => {
     if (!token) {
@@ -197,6 +224,13 @@ export default function GuestOrderScreen() {
       setPlacedOrder(result);
       setCart([]);
       setIsCartVisible(false);
+      setVietQrData(null);
+      if (paymentMethod === 'TRANSFER') {
+        setShowVietQR(true);
+        void loadVietQRForPlacedOrder(result.id);
+      } else {
+        setShowVietQR(false);
+      }
     } catch (err: any) {
       Alert.alert('Đặt món không thành công', err?.message || 'Có lỗi xảy ra, vui lòng thử lại.');
     } finally {
@@ -244,7 +278,7 @@ export default function GuestOrderScreen() {
 
           <View style={styles.receiptCard}>
             <View style={styles.receiptHeader}>
-              <Text style={styles.receiptId}>Mã đơn #{placedOrder.id?.slice(-6) ?? 'ORDER'}</Text>
+              <Text style={styles.receiptId}>Mã đơn #{placedOrder.id?.slice(-6)?.toUpperCase() ?? 'ORDER'}</Text>
               <View style={styles.statusBadge}>
                 <Text style={styles.statusBadgeText}>ĐANG CHỜ BẾP</Text>
               </View>
@@ -265,7 +299,11 @@ export default function GuestOrderScreen() {
             <View style={styles.receiptRow}>
               <Text style={styles.receiptLabel}>Phương thức thanh toán</Text>
               <Text style={styles.receiptValue}>
-                {paymentMethod === 'CASH' ? 'Tiền mặt tại bàn' : paymentMethod === 'TRANSFER' ? 'Chuyển khoản QR' : 'Thẻ'}
+                {showVietQR || paymentMethod === 'TRANSFER'
+                  ? 'Chuyển khoản QR / Ví MoMo'
+                  : paymentMethod === 'CASH'
+                  ? 'Tiền mặt tại bàn'
+                  : 'Thẻ'}
               </Text>
             </View>
 
@@ -295,9 +333,73 @@ export default function GuestOrderScreen() {
             </View>
           </View>
 
+          {/* Guest Payment Section: Choose VietQR / MoMo or Pay at Table */}
+          <View style={styles.guestPaySection}>
+            <Text style={styles.guestPayHeading}>Thanh toán đơn hàng</Text>
+            <View style={styles.guestPayTabs}>
+              <TouchableOpacity
+                style={[styles.guestPayTab, !showVietQR && styles.guestPayTabActive]}
+                onPress={() => setShowVietQR(false)}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name="cash-outline"
+                  size={16}
+                  color={!showVietQR ? '#E85D2A' : Colors.textSecondary}
+                />
+                <Text style={[styles.guestPayTabText, !showVietQR && styles.guestPayTabTextActive]}>
+                  Tiền mặt tại bàn
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.guestPayTab, showVietQR && styles.guestPayTabActive]}
+                onPress={() => {
+                  setShowVietQR(true);
+                  if (!vietQrData && !vietQrLoading && placedOrder?.id) {
+                    void loadVietQRForPlacedOrder(placedOrder.id);
+                  }
+                }}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name="qr-code-outline"
+                  size={16}
+                  color={showVietQR ? '#E85D2A' : Colors.textSecondary}
+                />
+                <Text style={[styles.guestPayTabText, showVietQR && styles.guestPayTabTextActive]}>
+                  Chuyển khoản QR / MoMo
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {showVietQR ? (
+              <VietQRCard
+                data={vietQrData}
+                loading={vietQrLoading}
+                error={vietQrError}
+                onRetry={() => placedOrder?.id && void loadVietQRForPlacedOrder(placedOrder.id)}
+              />
+            ) : (
+              <View style={styles.cashHintBox}>
+                <Ionicons name="information-circle-outline" size={18} color="#75655C" />
+                <Text style={styles.cashHintText}>
+                  Bạn có thể thanh toán trực tiếp với nhân viên tại bàn, hoặc chuyển sang tab{' '}
+                  <Text style={{ fontWeight: '700', color: '#E85D2A' }}>
+                    Chuyển khoản QR / MoMo
+                  </Text>{' '}
+                  bất cứ lúc nào.
+                </Text>
+              </View>
+            )}
+          </View>
+
           <TouchableOpacity
             style={styles.orderMoreBtn}
-            onPress={() => setPlacedOrder(null)}
+            onPress={() => {
+              setPlacedOrder(null);
+              setShowVietQR(false);
+              setVietQrData(null);
+            }}
           >
             <Ionicons name="restaurant-outline" size={20} color={Colors.primary} />
             <Text style={styles.orderMoreBtnText}>Gọi thêm món khác</Text>
@@ -624,7 +726,7 @@ export default function GuestOrderScreen() {
               <View style={styles.paymentRow}>
                 {[
                   { id: 'CASH', label: 'Tiền mặt', icon: 'cash-outline' },
-                  { id: 'TRANSFER', label: 'Chuyển khoản', icon: 'qr-code-outline' },
+                  { id: 'TRANSFER', label: 'QR / MoMo', icon: 'qr-code-outline' },
                   { id: 'CARD', label: 'Thẻ', icon: 'card-outline' },
                 ].map((pm) => (
                   <TouchableOpacity
@@ -1103,4 +1205,65 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   orderMoreBtnText: { color: Colors.primaryDark, fontSize: 15, fontWeight: '700' },
+  guestPaySection: {
+    width: '100%',
+    maxWidth: 460,
+    backgroundColor: '#FAF7F2',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#EBE0D4',
+    gap: 12,
+    marginTop: 4,
+  },
+  guestPayHeading: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#2A1E18',
+  },
+  guestPayTabs: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  guestPayTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+  },
+  guestPayTabActive: {
+    borderColor: '#E85D2A',
+    backgroundColor: '#FFF1EB',
+  },
+  guestPayTabText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#6B7280',
+  },
+  guestPayTabTextActive: {
+    color: '#C9491B',
+  },
+  cashHintBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#EBE0D4',
+  },
+  cashHintText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: '#75655C',
+    lineHeight: 18,
+  },
 });
