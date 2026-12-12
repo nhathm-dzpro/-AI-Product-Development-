@@ -13,6 +13,7 @@ import {
   AlertCircle,
   CheckCircle2,
   UtensilsCrossed,
+  FolderCog,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -63,6 +64,16 @@ export function MenuPage() {
   const [bomIngredientId, setBomIngredientId] = useState('');
   const [bomQty, setBomQty] = useState('');
   const [savingBom, setSavingBom] = useState(false);
+
+  // Category CRUD Modal (ADMIN)
+  const [catModalOpen, setCatModalOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatDesc, setNewCatDesc] = useState('');
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editingCatName, setEditingCatName] = useState('');
+  const [editingCatDesc, setEditingCatDesc] = useState('');
+  const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(null);
+  const [savingCat, setSavingCat] = useState(false);
 
   // Inventory Modals (Import & Stocktake Adjust)
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -242,6 +253,70 @@ export function MenuPage() {
     }
   }
 
+  async function handleCreateCategory(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = newCatName.trim();
+    if (!trimmed) return;
+    setSavingCat(true);
+    setFeedback(null);
+    try {
+      await categoryService.create({
+        name: trimmed,
+        description: newCatDesc.trim() || undefined,
+      });
+      setNewCatName('');
+      setNewCatDesc('');
+      setFeedback({ type: 'success', text: `Đã thêm danh mục "${trimmed}".` });
+      await loadData();
+    } catch (err) {
+      setFeedback({ type: 'error', text: extractErrorMessage(err, 'Không thể thêm danh mục.') });
+    } finally {
+      setSavingCat(false);
+    }
+  }
+
+  async function handleUpdateCategory(catId: string) {
+    const trimmed = editingCatName.trim();
+    if (!trimmed) return;
+    setSavingCat(true);
+    setFeedback(null);
+    try {
+      await categoryService.update(catId, {
+        name: trimmed,
+        description: editingCatDesc.trim() || undefined,
+      });
+      setEditingCatId(null);
+      setFeedback({ type: 'success', text: `Đã cập nhật danh mục "${trimmed}".` });
+      await loadData();
+    } catch (err) {
+      setFeedback({ type: 'error', text: extractErrorMessage(err, 'Không thể cập nhật danh mục.') });
+    } finally {
+      setSavingCat(false);
+    }
+  }
+
+  async function handleDeleteCategory(cat: BackendCategory) {
+    setSavingCat(true);
+    setFeedback(null);
+    try {
+      await categoryService.remove(cat.id);
+      setConfirmDeleteCatId(null);
+      if (categoryFilter === cat.id) setCategoryFilter('ALL');
+      setFeedback({ type: 'success', text: `Đã xóa danh mục "${cat.name}".` });
+      await loadData();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: extractErrorMessage(
+          err,
+          'Không thể xóa danh mục đang có món ăn. Hãy chuyển hoặc xóa món trước.'
+        ),
+      });
+    } finally {
+      setSavingCat(false);
+    }
+  }
+
   async function handleImportStock(e: FormEvent) {
     e.preventDefault();
     const qtyNum = Number(invQty);
@@ -344,14 +419,30 @@ export function MenuPage() {
           </button>
 
           {isAdmin && activeTab === 'menu' && (
-            <button
-              type="button"
-              onClick={openCreateProduct}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#E85D2A] px-4 py-2 text-[13px] font-bold text-white hover:bg-[#C9491B] cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Thêm món mới</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCatId(null);
+                  setConfirmDeleteCatId(null);
+                  setNewCatName('');
+                  setNewCatDesc('');
+                  setCatModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E85D2A] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#E85D2A] hover:bg-[#FFF8F5] cursor-pointer"
+              >
+                <FolderCog className="h-4 w-4" />
+                <span>Quản lý danh mục</span>
+              </button>
+              <button
+                type="button"
+                onClick={openCreateProduct}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E85D2A] px-4 py-2 text-[13px] font-bold text-white hover:bg-[#C9491B] cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Thêm món mới</span>
+              </button>
+            </>
           )}
 
           {isAdmin && activeTab === 'inventory' && (
@@ -953,6 +1044,189 @@ export function MenuPage() {
                 <span>Xác nhận nhập kho</span>
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Category CRUD Modal (ADMIN) */}
+      {catModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="flex max-h-[86vh] w-full max-w-[580px] flex-col rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between border-b border-[#E2E8F0] pb-3.5">
+              <div>
+                <h3 className="text-[18px] font-bold text-[#0F172A]">Quản lý danh mục thực đơn</h3>
+                <p className="text-[12px] text-[#64748B]">
+                  Thêm mới, đổi tên hoặc xóa danh mục chưa có món ăn ({categories.length} danh mục)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCatModalOpen(false)}
+                className="rounded-full border border-[#E2E8F0] p-1.5 text-[#334155] hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Add Category Form */}
+            <form
+              onSubmit={(e) => void handleCreateCategory(e)}
+              className="mb-4 space-y-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+            >
+              <div className="text-[13px] font-bold text-[#0F172A]">Thêm danh mục mới</div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <input
+                  type="text"
+                  required
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  placeholder="Tên danh mục (VD: Tráng miệng)"
+                  className="h-10 rounded-xl border border-[#E2E8F0] bg-white px-3 text-[14px] font-medium text-[#0F172A] focus:border-[#E85D2A] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={newCatDesc}
+                  onChange={(e) => setNewCatDesc(e.target.value)}
+                  placeholder="Mô tả ngắn (tùy chọn)"
+                  className="h-10 rounded-xl border border-[#E2E8F0] bg-white px-3 text-[14px] text-[#0F172A] focus:border-[#E85D2A] focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingCat}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#E85D2A] px-4 text-[13px] font-bold text-white hover:bg-[#C9491B] disabled:opacity-60 cursor-pointer"
+              >
+                {savingCat ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                <span>Thêm danh mục</span>
+              </button>
+            </form>
+
+            {/* Category List */}
+            <div className="flex-1 divide-y divide-[#E2E8F0] overflow-y-auto rounded-xl border border-[#E2E8F0]">
+              {categories.length === 0 ? (
+                <div className="p-6 text-center text-[13px] text-[#64748B]">
+                  Chưa có danh mục nào.
+                </div>
+              ) : (
+                categories.map((cat) => {
+                  const isEditing = editingCatId === cat.id;
+                  const isConfirmDel = confirmDeleteCatId === cat.id;
+                  const productCount = cat._count?.products ?? 0;
+
+                  return (
+                    <div key={cat.id} className="p-3.5">
+                      {isEditing ? (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <input
+                              type="text"
+                              value={editingCatName}
+                              onChange={(e) => setEditingCatName(e.target.value)}
+                              className="h-9 rounded-lg border border-[#E85D2A] bg-white px-3 text-[13px] font-semibold text-[#0F172A] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={editingCatDesc}
+                              onChange={(e) => setEditingCatDesc(e.target.value)}
+                              placeholder="Mô tả"
+                              className="h-9 rounded-lg border border-[#E2E8F0] bg-white px-3 text-[13px] text-[#0F172A] focus:border-[#E85D2A] focus:outline-none"
+                            />
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              disabled={savingCat}
+                              onClick={() => setEditingCatId(null)}
+                              className="rounded-lg border border-[#E2E8F0] px-3 py-1 text-[12px] font-semibold text-[#334155] cursor-pointer"
+                            >
+                              Hủy
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingCat}
+                              onClick={() => void handleUpdateCategory(cat.id)}
+                              className="rounded-lg bg-[#E85D2A] px-3 py-1 text-[12px] font-bold text-white hover:bg-[#C9491B] cursor-pointer"
+                            >
+                              Lưu
+                            </button>
+                          </div>
+                        </div>
+                      ) : isConfirmDel ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[12px] font-semibold text-red-700">
+                            Xóa danh mục &ldquo;{cat.name}&rdquo;?
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={savingCat}
+                              onClick={() => setConfirmDeleteCatId(null)}
+                              className="rounded-lg border border-[#E2E8F0] px-3 py-1 text-[12px] font-semibold text-[#334155] cursor-pointer"
+                            >
+                              Hủy
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingCat}
+                              onClick={() => void handleDeleteCategory(cat)}
+                              className="rounded-lg bg-red-600 px-3 py-1 text-[12px] font-bold text-white hover:bg-red-700 cursor-pointer"
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-[14px] font-bold text-[#0F172A]">
+                                {cat.name}
+                              </span>
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-[#64748B]">
+                                {productCount} món
+                              </span>
+                            </div>
+                            {cat.description && (
+                              <div className="truncate text-[12px] text-[#64748B]">
+                                {cat.description}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCatId(cat.id);
+                                setEditingCatName(cat.name);
+                                setEditingCatDesc(cat.description ?? '');
+                                setConfirmDeleteCatId(null);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#334155] hover:border-[#E85D2A] hover:text-[#E85D2A] cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              <span>Đổi tên</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={productCount > 0}
+                              title={
+                                productCount > 0
+                                  ? 'Không thể xóa danh mục đang chứa món ăn'
+                                  : 'Xóa danh mục'
+                              }
+                              onClick={() => setConfirmDeleteCatId(cat.id)}
+                              className="rounded-lg bg-red-50 p-1.5 text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
         </div>
       )}
