@@ -55,22 +55,59 @@ export const tableService = {
     const res = await api.get<ApiResponse<TableItem[]>>('/tables');
     return res.data.data;
   },
-  async create(tableNumber: string): Promise<TableItem> {
-    const res = await api.post<ApiResponse<TableItem>>('/tables', { tableNumber });
+  async create(tableNumber: string, qrToken?: string): Promise<TableItem> {
+    const res = await api.post<ApiResponse<TableItem>>('/tables', {
+      tableNumber,
+      ...(qrToken ? { qrToken } : {}),
+    });
     return res.data.data;
   },
-  async updateStatus(id: string, status: 'AVAILABLE' | 'OCCUPIED'): Promise<TableItem> {
+  async resetQr(id: string): Promise<TableItem> {
+    const res = await api.post<ApiResponse<TableItem>>(`/tables/${id}/reset-qr`);
+    return res.data.data;
+  },
+  async updateStatus(
+    id: string,
+    status: 'AVAILABLE' | 'OCCUPIED' | 'RESERVED'
+  ): Promise<TableItem> {
     const res = await api.patch<ApiResponse<TableItem>>(`/tables/${id}`, { status });
     return res.data.data;
+  },
+  async remove(id: string): Promise<void> {
+    await api.delete(`/tables/${id}`);
   },
 };
 
 export const orderService = {
-  async list(params?: { status?: string; tableId?: string; limit?: number }): Promise<ListOrdersResult> {
-    const query: Record<string, string | number> = { limit: params?.limit ?? 100 };
+  async list(params?: {
+    status?: string;
+    tableId?: string;
+    fromDate?: string;
+    toDate?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<ListOrdersResult> {
+    const query: Record<string, string | number> = {
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 20,
+    };
     if (params?.status && params.status !== 'ALL') query.status = params.status;
     if (params?.tableId) query.tableId = params.tableId;
+    if (params?.fromDate) query.fromDate = params.fromDate;
+    if (params?.toDate) query.toDate = params.toDate;
+    if (params?.search?.trim()) query.search = params.search.trim();
     const res = await api.get<ApiResponse<ListOrdersResult>>('/orders', { params: query });
+    return res.data.data;
+  },
+
+  async create(payload: {
+    tableId?: string;
+    paymentMethod?: 'CASH' | 'CARD' | 'TRANSFER' | 'OTHER';
+    discount?: number;
+    items: Array<{ productId: string; quantity: number; note?: string }>;
+  }): Promise<BackendOrder> {
+    const res = await api.post<ApiResponse<BackendOrder>>('/orders', payload);
     return res.data.data;
   },
 
@@ -133,6 +170,20 @@ export const categoryService = {
   async list(): Promise<BackendCategory[]> {
     const res = await api.get<ApiResponse<BackendCategory[]>>('/categories');
     return res.data.data;
+  },
+  async create(payload: { name: string; description?: string }): Promise<BackendCategory> {
+    const res = await api.post<ApiResponse<BackendCategory>>('/categories', payload);
+    return res.data.data;
+  },
+  async update(
+    id: string,
+    payload: { name?: string; description?: string }
+  ): Promise<BackendCategory> {
+    const res = await api.patch<ApiResponse<BackendCategory>>(`/categories/${id}`, payload);
+    return res.data.data;
+  },
+  async remove(id: string): Promise<void> {
+    await api.delete(`/categories/${id}`);
   },
 };
 

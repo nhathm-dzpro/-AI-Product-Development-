@@ -12,6 +12,9 @@ export class HttpError extends Error {
 interface ListOrdersParams {
   status?: string | undefined;
   tableId?: string | undefined;
+  fromDate?: string | undefined;
+  toDate?: string | undefined;
+  search?: string | undefined;
   page?: number | undefined;
   limit?: number | undefined;
 }
@@ -41,10 +44,32 @@ export const orderService = {
     if (params.status) {
       const upper = params.status.toUpperCase();
       if (upper === 'COOKING') where.status = 'CONFIRMED';
-      else where.status = upper;
+      else if (upper !== 'ALL') where.status = upper;
     }
     if (params.tableId) {
       where.tableId = params.tableId;
+    }
+    if (params.fromDate || params.toDate) {
+      const createdAtFilter: { gte?: Date; lte?: Date } = {};
+      if (params.fromDate) {
+        const start = new Date(`${params.fromDate}T00:00:00.000+07:00`);
+        if (!Number.isNaN(start.getTime())) createdAtFilter.gte = start;
+      }
+      if (params.toDate) {
+        const end = new Date(`${params.toDate}T23:59:59.999+07:00`);
+        if (!Number.isNaN(end.getTime())) createdAtFilter.lte = end;
+      }
+      if (createdAtFilter.gte || createdAtFilter.lte) {
+        where.createdAt = createdAtFilter;
+      }
+    }
+    if (params.search && params.search.trim()) {
+      const q = params.search.trim();
+      where.OR = [
+        { id: { contains: q, mode: 'insensitive' } },
+        { table: { tableNumber: { contains: q, mode: 'insensitive' } } },
+        { items: { some: { product: { name: { contains: q, mode: 'insensitive' } } } } },
+      ];
     }
 
     const [total, orders] = await Promise.all([

@@ -15,8 +15,10 @@ export const tableRoutes = Router();
 tableRoutes.get('/', getTables);
 tableRoutes.get('/:id', getTableById);
 
+// Staff & Admin can update table status (rename restricted to ADMIN inside controller)
+tableRoutes.patch('/:id', requireRole(['ADMIN', 'STAFF']), updateTable);
+
 // Admin-only management operations
 tableRoutes.post('/', requireRole(['ADMIN']), createTable);
 tableRoutes.post('/:id/reset-qr', requireRole(['ADMIN']), resetTableQr);
-tableRoutes.patch('/:id', requireRole(['ADMIN']), updateTable);
 tableRoutes.delete('/:id', requireRole(['ADMIN']), deleteTable);

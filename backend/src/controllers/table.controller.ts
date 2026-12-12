@@ -1,7 +1,11 @@
 import type { Request, Response } from 'express';
+import type { TableStatus } from '@prisma/client';
 import { prisma } from '../config/database.js';
+import type { AuthedRequest } from '../middlewares/auth.middleware.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { ok } from '../utils/response.js';
+
+const VALID_TABLE_STATUSES: TableStatus[] = ['AVAILABLE', 'OCCUPIED', 'RESERVED'];
 
 export const getTables = asyncHandler(async (_req: Request, res: Response) => {
   const tables = await prisma.table.findMany({
@@ -83,15 +87,33 @@ export const resetTableQr = asyncHandler(async (req: Request, res: Response) => 
   res.json(ok(updated));
 });
 
-export const updateTable = asyncHandler(async (req: Request, res: Response) => {
+export const updateTable = asyncHandler(async (req: AuthedRequest, res: Response) => {
   const { id } = req.params as { id: string };
-  const { status, tableNumber } = req.body;
+  const { status, tableNumber } = req.body as { status?: string; tableNumber?: string };
+
+  if (tableNumber && req.user?.role !== 'ADMIN') {
+    res.status(403).json({ success: false, message: 'Chỉ ADMIN mới có quyền đổi tên bàn' });
+    return;
+  }
+
+  let validatedStatus: TableStatus | undefined;
+  if (status !== undefined) {
+    const upper = status.trim().toUpperCase() as TableStatus;
+    if (!VALID_TABLE_STATUSES.includes(upper)) {
+      res.status(400).json({
+        success: false,
+        message: `Trạng thái bàn không hợp lệ. Chỉ chấp nhận: ${VALID_TABLE_STATUSES.join(', ')}`,
+      });
+      return;
+    }
+    validatedStatus = upper;
+  }
 
   const updated = await prisma.table.update({
     where: { id },
     data: {
-      ...(status ? { status } : {}),
-      ...(tableNumber ? { tableNumber } : {}),
+      ...(validatedStatus ? { status: validatedStatus } : {}),
+      ...(tableNumber?.trim() ? { tableNumber: tableNumber.trim() } : {}),
     },
   });
 

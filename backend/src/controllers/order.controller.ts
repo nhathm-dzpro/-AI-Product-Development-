@@ -8,10 +8,21 @@ import { ok } from '../utils/response.js';
 export const getOrders = asyncHandler(async (req: AuthedRequest, res: Response) => {
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
   const tableId = typeof req.query.tableId === 'string' ? req.query.tableId : undefined;
+  const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : undefined;
+  const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : undefined;
+  const search = typeof req.query.search === 'string' ? req.query.search : undefined;
   const page = req.query.page ? Number(req.query.page) : undefined;
   const limit = req.query.limit ? Number(req.query.limit) : undefined;
 
-  const result = await orderService.listOrders({ status, tableId, page, limit });
+  const result = await orderService.listOrders({
+    status,
+    tableId,
+    fromDate,
+    toDate,
+    search,
+    page,
+    limit,
+  });
   res.json(ok(result));
 });
 
