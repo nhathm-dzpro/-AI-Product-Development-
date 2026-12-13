@@ -1,11 +1,13 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #E85D2A;
-  --color-brand-dark: #C9491B;
-  --color-brand-tint: #FFF8F5;
-  --color-brand-soft: #FFF1EB;
-  --color-canvas: #F8FAFC;
+  --color-sidebar: #1B3B2B;
+  --color-sidebar-hover: #244C38;
+  --color-brand: #2E6F40;
+  --color-brand-dark: #245833;
+  --color-brand-tint: #E8F5E9;
+  --color-brand-soft: #ECFDF5;
+  --color-canvas: #F5F7F6;
   --color-surface: #FFFFFF;
   --color-border: #E2E8F0;
   --color-ink: #0F172A;
@@ -19,7 +21,14 @@
   #root {
     min-height: 100%;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #F8FAFC;
+    background-color: #F5F7F6;
     color: #0F172A;
   }
+}
+
+.surface-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }

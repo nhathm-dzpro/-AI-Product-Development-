@@ -14,9 +14,9 @@ function ProtectedRoutes() {
 
   if (initializing) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
-        <div className="flex items-center gap-2.5 text-[14px] font-medium text-[#64748B]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#E85D2A]" />
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F7F6]">
+        <div className="flex items-center gap-2.5 text-[13px] font-medium text-[#64748B]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#2E6F40]" />
           <span>Đang kiểm tra phiên đăng nhập...</span>
         </div>
       </div>

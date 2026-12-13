@@ -17,12 +17,34 @@ export function formatDateTime(dateInput: string | Date | null | undefined): str
   const dd = pad(d.getDate());
   const mo = pad(d.getMonth() + 1);
   const yyyy = d.getFullYear();
-  return `${hh}:${mm} - ${dd}/${mo}/${yyyy}`;
+  return `${dd}/${mo}/${yyyy} ${hh}:${mm}`;
+}
+
+export function formatTimeOnly(dateInput: string | Date | null | undefined): string {
+  if (!dateInput) return '—';
+  const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(d.getTime())) return '—';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function formatVietnameseToday(date = new Date()): string {
+  const weekdays = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `Hôm nay, ${weekdays[date.getDay()]}, ${pad(date.getDate())}/${pad(
+    date.getMonth() + 1
+  )}/${date.getFullYear()}`;
 }
 
 export function formatAccountNoGroups(raw: string): string {
   const cleaned = raw.replace(/\s+/g, '');
   return cleaned.replace(/(.{4})(?=.)/g, '$1 ');
+}
+
+export function maskAccountNo(raw: string): string {
+  const cleaned = raw.replace(/\s+/g, '');
+  if (cleaned.length <= 4) return cleaned;
+  return `**** ${cleaned.slice(-4)}`;
 }
 
 export function normalizeHolderInput(raw: string): string {
@@ -53,33 +75,33 @@ export const ORDER_STATUS_META: Record<
 > = {
   PENDING: {
     label: 'Chờ xác nhận',
-    bg: 'bg-amber-50 border-amber-200',
-    text: 'text-amber-700',
-    dot: 'bg-amber-500',
+    bg: 'bg-[#FEF3C7] border-[#FDE68A]',
+    text: 'text-[#B45309]',
+    dot: 'bg-[#D97706]',
   },
   CONFIRMED: {
-    label: 'Đang chế biến',
-    bg: 'bg-blue-50 border-blue-200',
-    text: 'text-blue-700',
-    dot: 'bg-blue-500',
+    label: 'Đang phục vụ',
+    bg: 'bg-[#DBEAFE] border-[#BFDBFE]',
+    text: 'text-[#1D4ED8]',
+    dot: 'bg-[#2563EB]',
   },
   COMPLETED: {
     label: 'Chờ thanh toán',
-    bg: 'bg-orange-50 border-orange-200',
-    text: 'text-[#C9491B]',
-    dot: 'bg-[#E85D2A]',
+    bg: 'bg-[#FEF3C7] border-[#FDE68A]',
+    text: 'text-[#B45309]',
+    dot: 'bg-[#D97706]',
   },
   PAID: {
-    label: 'Đã thanh toán',
-    bg: 'bg-emerald-50 border-emerald-200',
-    text: 'text-emerald-700',
-    dot: 'bg-emerald-500',
+    label: 'Hoàn thành',
+    bg: 'bg-[#DCFCE7] border-[#BBF7D0]',
+    text: 'text-[#15803D]',
+    dot: 'bg-[#16A34A]',
   },
   CANCELLED: {
     label: 'Đã hủy',
-    bg: 'bg-slate-100 border-slate-200',
-    text: 'text-slate-600',
-    dot: 'bg-slate-400',
+    bg: 'bg-[#F1F5F9] border-[#E2E8F0]',
+    text: 'text-[#475569]',
+    dot: 'bg-[#94A3B8]',
   },
 };
 
@@ -90,7 +112,7 @@ export function paymentMethodLabel(method?: string | null): string {
     case 'TRANSFER':
     case 'BANK_TRANSFER':
     case 'QR_TRANSFER':
-      return 'Chuyển khoản QR / MoMo';
+      return 'VietQR / Chuyển khoản';
     case 'CARD':
       return 'Thẻ';
     case 'EWALLET':
